@@ -36,6 +36,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>默认跳过，避免没有 Docker 的环境构建失败；需要 Docker 时执行：
  * {@code RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest}。</p>
+ *
+ * <p>测试数据只写入 Testcontainers 临时 MySQL 容器，不连接共享数据库；测试结束销毁容器即可，
+ * 不对任何既有库表执行删除操作。</p>
  */
 @EnabledIfEnvironmentVariable(named = "RUN_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -139,7 +142,7 @@ class UserApiIntegrationTest {
         assertThat(post("/api/auth/register", Map.of(
                 "username", username, "password", "123456"), null).getStatusCode().value()).isEqualTo(409);
 
-        String upper = "U" + username.substring(1);
+        String upper = "IT_" + username.substring(3);
         assertThat(post("/api/auth/register", Map.of(
                 "username", upper, "password", "123456"), null).getStatusCode().value()).isEqualTo(201);
 
@@ -354,6 +357,6 @@ class UserApiIntegrationTest {
     }
 
     private String uniqueUsername() {
-        return "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+        return "it_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }
 }

@@ -163,7 +163,7 @@ Content-Type: application/json
 - 由于 BCrypt 只处理前 72 字节，而接口允许 64 个 Unicode 码点，实现先对 UTF-8 密码做 SHA-256，再把固定长度的十六进制摘要交给 BCrypt。这样长密码不会被静默截断，数据库中仍然是不可逆 BCrypt 哈希。
 - 令牌使用 HS256 JWT，`sub` 为用户 ID，有效期 7 天。客户端只把令牌当作不透明字符串保存和回传，不解析内容。
 - 服务端无会话，不提供刷新令牌或撤销接口；登出由客户端删除本地令牌完成。令牌在过期前保持有效。
-- `JWT_SECRET` 从环境变量读取，启动时校验长度不少于 32 字节；代码和配置文件中没有默认生产密钥。
+- `JWT_SECRET` 从环境变量读取，启动时校验长度不少于 32 字节；代码和配置文件中没有默认生产密钥。本地开发可使用项目根目录的 `.env`（Spring `optional:file:.env[.properties]` 导入），生产环境必须使用部署平台注入的环境变量。
 - 登录失败不区分用户名不存在与密码错误；用户不存在时也会执行一次占位 BCrypt 比对，降低通过响应时间枚举账号的风险。
 - 令牌只从 `Authorization: Bearer` 读取，不接受 Cookie、查询参数或请求体中的用户标识；令牌不写入日志。
 - 错误响应不包含密码、哈希、令牌或堆栈；未预期异常只记录服务端日志和 traceId。
@@ -225,6 +225,8 @@ org.example.todobackend
 | `UserServiceImplTest` | 注册默认值、重复用户名、登录失败一致性、资料更新、`updatedAt` 规则、忽略字段 |
 | `UserApiWebMvcTest` | HTTP 状态码、JSON 结构、401、400、422、409、类型错误、空 body |
 | `UserApiIntegrationTest` | Testcontainers + MySQL 全链路，默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行 |
+
+> 测试数据遵循 `CLAUDE.md` 10.1：禁止删库、删表、清表或删除/修改既有数据；只新增带唯一前缀的测试数据，测试后按主键精确清理本次新增数据。集成测试优先使用 Testcontainers 临时库，不连接共享 MySQL。
 
 ## 9. 前端对接要点
 

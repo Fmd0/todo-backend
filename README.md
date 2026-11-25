@@ -27,11 +27,20 @@
 ```bash
 cp .env.example .env
 # 修改 .env 中的本地数据库密码
+```
+
+应用会尝试从**项目根目录**的 `.env` 按 properties 格式读取配置（`spring.config.import=optional:file:.env[.properties]`），因此 IDEA 直接 Debug 也可以。系统环境变量优先级高于 `.env`；生产环境不要依赖 `.env`。
+
+也可以用 shell 导出变量：
+
+```bash
 export JWT_SECRET="$(openssl rand -base64 48)"
 export DB_URL="jdbc:mysql://127.0.0.1:3306/todo_backend?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
 export DB_USERNAME=todo
 export DB_PASSWORD="替换为 .env 中的 MYSQL_PASSWORD"
 ```
+
+> IDEA 的 Debug 工作目录默认是项目根目录；如果改过 Working directory，需要把 `.env` 放到该目录，或直接在 Run Configuration 的 Environment variables 中配置 `JWT_SECRET` 等变量。
 
 2. 启动 MySQL（或使用本机已有 MySQL）：
 
@@ -75,6 +84,8 @@ RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest
 ```
 
 集成测试默认跳过，避免没有 Docker 的环境构建失败。
+
+> 测试数据规范：不要在共享数据库中执行删库、删表、清表或删除既有数据的操作。只插入带 `it_`/`test_` 前缀和随机后缀的测试数据，测试结束后按主键精确删除本次新增数据；优先使用 Testcontainers 临时数据库。
 
 ## 文档与接口调试
 
