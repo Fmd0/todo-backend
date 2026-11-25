@@ -1,6 +1,8 @@
 # CLAUDE.md
 
 > 本文件是 Claude Code 在本仓库工作时必须遵守的项目规范。所有代码生成、重构、审查行为都以此为准。**若本文件与用户当次指令冲突，以用户指令为准，但需先提示风险。**
+>
+> 2026-11-25 更新：用户模块实现中验证过的通用约定（直接响应、字符串错误码、UUID 主键、按需软删除、无状态 JWT、码点校验、严格 JSON 类型、`updatedAt` 按实际变化刷新）已固化到本规范。
 
 ---
 
@@ -18,20 +20,20 @@
 
 | 组件 | 版本 | 备注 |
 |---|---|---|
-| JDK | 21 (LTS) | 使用虚拟线程 |
-| Spring Boot | 3.3.x | 全部使用 `jakarta.*`，禁止 `javax.*` |
+| JDK | 17 (LTS) | 当前构建基线；升级到 21 须同步 pom、CI 与文档 |
+| Spring Boot | 3.3.5 | 全部使用 `jakarta.*`，禁止 `javax.*` |
 | Spring Security | 6.3.x | 使用 `SecurityFilterChain` Bean 配置，禁止 `WebSecurityConfigurerAdapter` |
-| MyBatis-Plus | 3.5.7+ | 使用 `mybatis-plus-spring-boot3-starter` |
+| MyBatis-Plus | 3.5.9 | 使用 `mybatis-plus-spring-boot3-starter` |
 | MySQL | 8.0+ | 字符集 `utf8mb4`，驱动 `com.mysql.cj.jdbc.Driver` |
 | HikariCP | 5.x | 默认连接池 |
 | Flyway | 10.x | 数据库版本管理，禁止手工改表 |
-| Redis | 7.x | 缓存 + 令牌黑名单 + 限流 |
-| JJWT | 0.12.x | |
-| MapStruct | 1.6.x | Entity ↔ DTO 转换 |
+| Redis | 7.x | 按模块需要用于缓存/限流；无状态 JWT 不依赖 Redis |
+| JJWT | 0.12.6 | |
+| MapStruct | 1.6.3 | Entity ↔ DTO 转换 |
 | Lombok | 1.18.x | |
-| springdoc-openapi | 2.6.x | Swagger UI |
+| springdoc-openapi | 2.6.0 | Swagger UI |
 | JUnit 5 / Mockito / AssertJ | 5.10 / 5.x / 3.26 | |
-| Testcontainers | 1.20.x | 集成测试 |
+| Testcontainers | 1.20.4 | 集成测试 |
 | Maven | 3.9.x | |
 
 **版本红线**：Spring Boot 必须是 3.x（不是 2.x），所有 servlet/validation/persistence 相关 import 必须以 `jakarta.` 开头。
@@ -44,14 +46,17 @@
 # 编译
 mvn -B clean compile
 
-# 运行（本地开发，需先启动 MySQL + Redis）
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
+# 运行（本地开发，先准备 MySQL；Redis 按模块需要）
+mvn spring-boot:run
 
-# 单元测试（不启动容器）
+# 单元测试 + WebMvc 测试（不启动容器）
 mvn -B test
 
-# 完整验证（含集成测试）
+# 完整验证（单元 + WebMvc；Testcontainers 集成测试默认跳过）
 mvn -B clean verify
+
+# 含 Testcontainers 集成测试（需 Docker）
+RUN_INTEGRATION_TESTS=true mvn -B clean verify
 
 # 打包
 mvn -B clean package -DskipTests
@@ -71,9 +76,11 @@ docker compose up -d
 com.example.<app>
 ├── <App>Application.java
 ├── common/
-│   ├── api/          # R<T> 统一响应、PageResult 分页封装
-│   ├── exception/    # BusinessException、ErrorCode 枚举、GlobalExceptionHandler
-│   ├── config/       # MybatisPlusConfig、SecurityConfig、RedisConfig、WebConfig
+│   ├── api/          # PageResult 分页封装（成功响应不套 data）
+│   ├── exception/    # BusinessException、ErrorCode、ErrorResponse、GlobalExceptionHandler
+│   ├── config/       # MybatisPlusConfig、SecurityConfig、TimeConfig、OpenApiConfig
+│   ├── jackson/      # 严格反序列化等 JSON 适配
+│   ├── web/          # TraceIdFilter 等 Web 基础设施
 │   ├── constant/     # 常量
 │   └── util/         # 工具类（禁止放业务逻辑）
 ├── security/
@@ -87,14 +94,15 @@ com.example.<app>
 │   │   ├── mapper/          # 继承 BaseMapper<T>
 │   │   ├── entity/          # 与表一一对应
 │   │   ├── dto/             # XxxRequest / XxxResponse / XxxQuery
-│   │   └── convert/         # MapStruct Mapper
+│   │   ├── convert/         # MapStruct Mapper
+│   │   └── ...              # 按需增加 constant/security/validation 等
 │   └── ...（每个业务模块同构）
 └── infrastructure/   # 外部适配：storage、cache、mq 等
 ```
 
 **规则**：
 
-- 新模块必须先建完整 7 个子包骨架，不允许"先塞在别处"
+- 新模块先建完整骨架：`controller/service/mapper/entity/dto/convert`；按需增加 `constant/security/validation` 等子包，不允许“先塞在别处”
 - 跨模块调用只允许通过**对方 Service 接口**，禁止直接注入对方 Mapper
 - `common` 与 `security` 不得依赖任何业务模块
 
@@ -104,81 +112,105 @@ com.example.<app>
 
 | 层 | 允许做 | 禁止做 |
 |---|---|---|
-| **Controller** | 接收参数、`@Valid` 校验、调用 Service、组装 `R<T>` 返回 | 业务逻辑、事务、直接调 Mapper、注入 `HttpServletRequest` 之外的容器对象 |
+| **Controller** | 接收参数、基础校验、调用 Service、返回响应 DTO/`ResponseEntity` | 业务逻辑、事务、直接调 Mapper、注入 `HttpServletRequest` 之外的容器对象 |
 | **Service** | 业务校验、事务边界、领域逻辑、调用 Mapper | 感知 HTTP、返回 Entity 给上层 |
 | **Mapper** | 继承 `BaseMapper<T>`，复杂 SQL 用 XML 或 `@Select` | 写业务判断 |
 | **Entity** | 映射表结构，`@TableName`/`@TableId` | 出现在 Controller 出入参 |
-| **DTO** | 请求/响应载体，带 `jakarta.validation` 注解 | 直接映射表结构 |
+| **DTO** | 请求/响应载体；简单约束可用 `jakarta.validation`，复杂规则由 Service 校验器负责 | 直接映射表结构 |
 
 ---
 
 ## 6. 统一规范（每个接口都必须遵守）
 
-### 6.1 统一响应
+### 6.1 响应约定
 
-所有 Controller 方法返回 `R<T>` 或 `R<PageResult<T>>`：
+- 成功响应直接返回资源对象、数组或分页对象，**不额外套 `data` 外壳**；HTTP 状态码表达结果，例如注册成功 `201`、登录成功 `200`。
+- 所有非 2xx 响应统一使用：
 
-```java
-public record R<T>(int code, String message, T data, String traceId, Instant timestamp) {
-    public static <T> R<T> ok(T data) { ... }
-    public static <T> R<T> fail(ErrorCode ec, String msg) { ... }
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "用户名至少需要 2 个字符",
+    "fields": {
+      "username": "用户名至少需要 2 个字符"
+    }
+  }
 }
 ```
 
-- `code = 0` 表示成功
-- `traceId` 从 MDC 取，由 `TraceIdFilter` 写入
-- 时间使用 ISO-8601 UTC
+- `code` 使用稳定的大写字符串（见 6.3），不得硬编码数字错误码。
+- `message` 必须是可直接展示给用户的中文说明；`fields` 仅在字段级校验失败时出现，键为字段名，值为中文说明。
+- 成功响应中的用户对象等资源不得包含密码、哈希、令牌或内部状态字段。
+- 时间使用 ISO-8601 UTC（例如 `2026-11-25T01:00:00.000Z`），字段名使用 camelCase。
+- `traceId` 写入 MDC、日志和响应头 `X-Trace-Id`，**不放入响应体**，避免破坏前端契约。
+- 分页响应直接把 `PageResult<T>` 作为顶层对象返回，不额外套统一响应外壳。
 
 ### 6.2 分页参数
 
 - `page` 从 **1** 开始，`size` 默认 20，**最大 100**（超出抛 400）
 - 返回 `PageResult<T> { list, page, size, total, totalPages }`
+- 分页对象直接作为成功响应顶层返回，不额外套统一响应外壳
 - 底层用 MyBatis-Plus `Page<T>`
 
-### 6.3 错误码分段
+### 6.3 错误码
 
-| 区间 | 模块 |
-|---|---|
-| 0 | 成功 |
-| 400 / 401 / 403 / 404 / 500 | HTTP 语义 |
-| 1000-1999 | 认证与用户 |
-| 2000-2999 | 核心业务 A（如项目/任务） |
-| 3000-3999 | 评论、附件 |
-| 4000-4999 | 审计、系统 |
+错误码是接口契约的一部分，使用稳定的 `UPPER_SNAKE_CASE` 字符串，定义在 `ErrorCode` 枚举中，**禁止在代码里硬编码字符串或数字**。
 
-错误码全部定义在 `ErrorCode` 枚举中，**禁止在代码里硬编码数字**。
+| code | HTTP | 使用场景 |
+|---|---|---|
+| `MALFORMED_REQUEST` | 400 | 请求体不是合法 JSON 对象，或 Content-Type 不受支持 |
+| `INVALID_CREDENTIALS` | 401 | 登录凭证错误；不区分用户名不存在与密码错误 |
+| `UNAUTHORIZED` | 401 | 令牌缺失、无效、过期、被篡改或对应用户不存在 |
+| `FORBIDDEN` | 403 | 已认证但无权限（框架兜底） |
+| `NOT_FOUND` | 404 | 路径不存在（框架兜底） |
+| `METHOD_NOT_ALLOWED` | 405 | HTTP 方法不支持（框架兜底） |
+| `USERNAME_TAKEN` | 409 | 用户名等唯一键冲突 |
+| `VALIDATION_ERROR` | 422 | 必填缺失、类型错误、长度越界、取值非法 |
+| `INTERNAL_ERROR` | 500 | 未预期异常 |
+
+- 新模块新增错误码时，使用模块前缀或清晰语义（如 `TASK_NOT_FOUND`），不得复用含义不同的错误码。
+- 登录失败必须返回相同的状态码、`code` 和 `message`，不得暴露账号是否存在。
 
 ### 6.4 异常处理
 
-- 业务异常统一抛 `BusinessException(ErrorCode, msg)`，`extends RuntimeException`
+- 业务异常统一抛 `BusinessException(ErrorCode, msg, fields)`，`extends RuntimeException`；`fields` 可为空。
 - `GlobalExceptionHandler` 用 `@RestControllerAdvice` 兜底，覆盖：
-    - `MethodArgumentNotValidException` → 400，返回首个字段错误
-    - `BusinessException` → 对应业务码
+    - `BusinessException` → 对应 HTTP 状态、`code`、中文 message 与 fields
+    - `MethodArgumentNotValidException` / `ConstraintViolationException` → 422，聚合字段错误
+    - `HttpMessageNotReadableException` → 语法错误 400；字段类型错误 422（字段级）
     - `AccessDeniedException` → 403
-    - `Exception` → 500，日志记录 traceId 与堆栈
+    - `NoResourceFoundException` / 路径不存在 → 404
+    - `HttpRequestMethodNotSupportedException` → 405
+    - `Exception` → 500，日志记录 traceId 与堆栈，不泄露内部细节
 - **禁止** `catch (Exception e) {}` 空捕获
 - **禁止** 在 Controller 里 try-catch 业务异常
+- 失败请求不得产生部分写入；唯一键等并发冲突由数据库约束兜底并转换为明确的业务错误
 
 ### 6.5 MyBatis-Plus 约定
 
-- 实体主键：`@TableId(type = IdType.AUTO)`，字段 `Long id`
-- 逻辑删除：字段 `deleted`，配置 `mybatis-plus.global-config.db-config.logic-delete-field=deleted`
-- 自动填充：`createdAt` / `updatedAt` 用 `MetaObjectHandler`
-- 分页插件：`MybatisPlusInterceptor` + `PaginationInnerInterceptor(DbType.MYSQL)`，统一在 `MybatisPlusConfig` 注册
-- **禁止**在实体上使用 `@TableField(exist=false)` 承载业务数据；用 DTO 表达
-- 复杂 SQL 优先写 XML（`resources/mapper/*.xml`），**禁止字符串拼接 SQL**
+- 实体主键默认 `String id` + `@TableId(type = IdType.INPUT)`，服务端生成 UUID v4；关联表或特殊表确需自增/雪花 ID 时，必须在模块文档中说明。
+- 不强制软删除：默认不添加 `deleted` 字段；业务确需可恢复删除时再增加，并统一配置 `logic-delete-field=deleted`。
+- 自动填充：`createdAt` 自动填充；`updatedAt` 由业务在字段实际变化时刷新，**禁止**用 `MetaObjectHandler` 对所有更新无条件刷新，登录/查询等操作不得刷新。
+- 分页插件：`MybatisPlusInterceptor` + `PaginationInnerInterceptor(DbType.MYSQL)`，统一在 `MybatisPlusConfig` 注册。
+- **禁止**在实体上使用 `@TableField(exist=false)` 承载业务数据；用 DTO 表达。
+- 复杂 SQL 优先写 XML（`resources/mapper/*.xml`），**禁止字符串拼接 SQL**。
+- 更新部分字段时优先使用 `LambdaUpdateWrapper` 只 set 实际变化的列，避免用 `updateById` 重写不可变字段。
 
 ### 6.6 参数校验
 
-- 全部使用 `jakarta.validation`：`@NotBlank`、`@NotNull`、`@Size`、`@Email`、`@Min`、`@Pattern`
-- Controller 类上加 `@Validated`，入参加 `@Valid`
-- 复杂业务规则放 Service，抛 `BusinessException`
+- 简单结构约束优先使用 `jakarta.validation`：`@NotBlank`、`@NotNull`、`@Size`、`@Email`、`@Min`、`@Pattern`。
+- 码点长度、首尾空白、控制字符、跨字段规则、精确中文文案等复杂规则放 Service 的专用校验器（如 `UserFieldRules`），统一抛出 `BusinessException(ErrorCode.VALIDATION_ERROR, msg, fields)`。
+- Controller 类上加 `@Validated`，DTO 入参在存在 Jakarta 注解时加 `@Valid`；不能因为 Service 已校验就省略基础类型约束。
+- Unicode 可见长度按 `codePointCount` 计算，禁止用 `String.length()` 校验用户名、昵称、密码等长度。
+- 字符串字段使用严格反序列化，禁止数字/布尔被 Jackson 静默转换成字符串；类型错误返回 422。
 
 ### 6.7 DTO 转换
 
 - **必须**用 MapStruct（`@Mapper(componentModel = "spring")`）
 - 禁止手写 5 行以上的 setter 堆叠
 - 转换器统一放 `module/<x>/convert/`
+- DTO 优先使用 `record`；需要区分“字段未出现”和“显式 null”时，使用带 presence 标记的 class 或专用 JSON 解析，不得用 `null` 同时表达两种语义
 
 ---
 
@@ -212,6 +244,7 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 - 必须带上下文参数：`log.info("create task, userId={}, projectId={}", userId, projectId)`
 - 日志消息用英文，代码注释用中文
 - 敏感字段（密码、令牌、手机号、身份证）**必须**脱敏
+- **禁止**记录密码、密码哈希、访问令牌、请求体原文；令牌只允许出现在 `Authorization` 请求头中
 
 ### 7.4 事务
 
@@ -219,6 +252,7 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 - 明确 `rollbackFor = Exception.class`
 - 只读方法加 `@Transactional(readOnly = true)`
 - **禁止**在事务中做远程调用、文件 IO、发 MQ
+- 唯一索引、并发注册等场景必须以数据库约束兜底，不能只依赖“先查后写”；捕获唯一键冲突后转换为明确业务错误
 
 ### 7.5 注释
 
@@ -230,13 +264,16 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 
 ## 8. 安全红线
 
-- 密码必须 BCrypt（strength ≥ 10），**禁止**明文、MD5、可逆加密
-- JWT 密钥从环境变量读取，**禁止**硬编码到任何文件
-- 所有写接口必须 `@PreAuthorize` 权限校验，默认拒绝
-- 文件上传必须校验：扩展名白名单 + MIME + 文件头 + 大小（≤10MB），重命名存储
-- Redis 失败时降级为直接查库，不允许因缓存挂掉导致接口不可用
-- 数据库访问全部参数化，**禁止** `${}` 拼接用户输入
-- 生产环境 `spring.jpa.open-in-view=false`、`management.endpoints.web.exposure.include=health,info`
+- 密码必须 BCrypt（strength ≥ 10），**禁止**明文、MD5、可逆加密；如允许超过 72 字节的密码，先对 UTF-8 密码做 SHA-256 预哈希再 BCrypt，禁止截断。
+- JWT 密钥从环境变量读取，**禁止**硬编码到任何文件；启动时校验长度不少于 32 字节。
+- 所有非公开接口必须认证；有角色/权限模型时写接口必须 `@PreAuthorize`，默认拒绝。当前无角色模型时由 `SecurityFilterChain` 统一保护，禁止依赖 Controller 自行判断。
+- 令牌只通过 `Authorization: Bearer <token>` 传递，**不接受** Cookie、查询参数或请求体中的用户标识作为登录依据；令牌不得写入日志。
+- 访问令牌默认有效期 7 天；服务端无状态，不保存会话，本期不提供刷新令牌、撤销或服务端登出。客户端退出登录删除本地令牌即可；如需“立即失效”，必须新增会话/撤销机制并同步文档。
+- 登录失败不区分用户名不存在与密码错误，统一返回相同状态码、错误码和文案。
+- 文件上传必须校验：扩展名白名单 + MIME + 文件头 + 大小（≤10MB），重命名存储。
+- Redis 失败时降级为直接查库，不允许因缓存挂掉导致接口不可用。
+- 数据库访问全部参数化，**禁止** `${}` 拼接用户输入。
+- 生产环境 `spring.jpa.open-in-view=false`、`management.endpoints.web.exposure.include=health,info`。
 
 ---
 
@@ -245,20 +282,26 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 - 所有变更通过 **Flyway**，脚本放 `src/main/resources/db/migration/`
 - 命名：`V{序号}__{描述}.sql`（如 `V1__init_schema.sql`）
 - **禁止**修改已发布的迁移脚本
-- 每张业务表必须包含：`id`、`created_at`、`updated_at`、`deleted`
+- 每张业务表必须包含：主键 `id`、`created_at`、`updated_at`；`deleted` 仅在业务需要可恢复删除时添加，不得为了统一而无条件添加。
+- 主键默认 UUID v4 字符串（`CHAR(36)`/`VARCHAR(36)`，ASCII 排序规则）；如使用自增/雪花 ID，必须在模块文档中说明。
+- 用户名等需要区分大小写的唯一列，使用 `utf8mb4_bin` 或 `utf8mb4_0900_as_cs` 排序规则；默认 `utf8mb4_0900_ai_ci` 是大小写不敏感的。
+- 唯一性必须由数据库唯一索引兜底；应用层先查后写只用于友好提示，不能作为并发正确性的依据。
+- 默认不建数据库外键，业务归属关系由应用层维护；确需数据库级强约束时再添加并说明。
 - 索引命名：`idx_表_字段`、`uk_表_字段`
 - 表与字段必须有 `COMMENT`
 - 字符集统一 `utf8mb4`，引擎 InnoDB
+- 时间列统一使用 `DATETIME(3)` 并以 UTC 存储
+- 枚举/头像 ID 等有限取值使用 `CHECK` 约束兜底；长度约束同时使用应用层码点校验和数据库 `CHAR_LENGTH` 校验
 
 ---
 
 ## 10. 测试要求
 
 - Service 层必须有单元测试（Mockito mock Mapper）
-- Controller 关键路径用 `@WebMvcTest` 覆盖参数校验与异常映射
-- 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路
+- Controller 关键路径用 `@WebMvcTest` 覆盖参数校验、异常映射、401/403 与错误结构
+- 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路；无 Docker 环境下默认跳过，需通过 `RUN_INTEGRATION_TESTS=true` 显式开启
 - Service 行覆盖率 ≥ 70%，核心业务分支覆盖率 ≥ 80%
-- **必测场景**：登录成功/失败/锁定、令牌过期/伪造、非法状态流转、重复唯一键、分页越界、上传超限
+- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、空 body、字段类型错误、非法状态流转、分页越界、上传超限
 - 测试之间相互独立，**禁止**顺序依赖
 
 ---
@@ -269,7 +312,8 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 
 - [ ] `mvn -B clean verify` 通过，无编译警告
 - [ ] 新增接口有 Swagger 注解（`@Operation`、`@Schema`）
-- [ ] 所有入参有 `jakarta.validation` 校验
+- [ ] 所有入参有校验：简单约束用 `jakarta.validation`，复杂规则在 Service 校验器；错误字段文案为中文
+- [ ] 成功响应不额外套 `data`，错误响应符合 6.1 结构与 6.3 错误码
 - [ ] 无硬编码密钥、无 `System.out`、无空 catch
 - [ ] 涉及表的变更附带 Flyway 脚本，本地空库可一键初始化
 - [ ] Service 层有对应单测
@@ -304,25 +348,21 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 - ❌ 使用 Spring Boot 2.x 的 API（`javax.*`、`WebSecurityConfigurerAdapter`）
 - ❌ 引入未经确认的新依赖（Nacos、Consul、Kafka、Elasticsearch 等基础设施类）
 - ❌ 在 `application.yml` 中提交真实密钥
-- ❌ 修改 `pom.xml` 中已锁定的版本号
+- ❌ 擅自修改 `pom.xml` 中已锁定的版本号（升级/降级需先确认）
 - ❌ 删除或跳过已有测试
 - ❌ 生成与表结构不一致的实体字段
 
 ---
 
-## 13. 当前业务模块（由项目具体填写）
+## 13. 当前业务模块
 
-> 新建项目时需在此处补齐，帮助 Claude 理解业务边界。示例：
+当前已实现：
 
 | 模块 | 职责 | 关键实体 |
 |---|---|---|
-| auth | 注册/登录/JWT/刷新/登出 | — |
-| user | 用户资料、状态、角色分配 | `user` / `role` / `user_role` |
-| project | 项目 CRUD、成员管理 | `project` / `project_member` |
-| task | 任务 CRUD、指派、状态机 | `task` |
-| comment | 任务评论 | `comment` |
-| attachment | 文件上传下载 | `attachment` |
-| audit | 操作审计（AOP + `@Async`） | `audit_log` |
+| user | 注册、登录、当前用户信息、资料更新、JWT 访问令牌 | `users` |
+
+后续任务、积分、兑换、专注统计、排行榜等模块不放入 `users` 表。任务等业务接口必须从访问令牌解析 `users.id` 并按用户隔离数据，**禁止**接受请求体或查询参数中的 `userId`、`owner`。访客不是 `users` 记录，访客数据不迁移。
 
 **扩展预留**：消息推送、工作流引擎、多租户、ES 检索、报表导出——本期不实现，但设计时需预留接口（如 `Notifier`、`FileStorageService`）。
 
@@ -332,13 +372,16 @@ public record R<T>(int code, String message, T data, String traceId, Instant tim
 
 以下类是全项目依赖的基石，实现质量直接决定整体质量：
 
-- `R<T>`：统一响应，`ok()/fail()` 静态工厂，含 `traceId`、`timestamp`
-- `PageResult<T>`：分页封装，`from(IPage<T>)` 转换方法
-- `ErrorCode`：枚举，每项含 `code` 与 `message`，实现 `code()`/`message()`
-- `BusinessException`：持有 `ErrorCode`，支持自定义 message
+- `ErrorResponse`：统一错误响应 `{"error":{"code","message","fields"}}`，`fields` 为空时省略
+- `ErrorCode`：字符串错误码 + HTTP 状态 + 默认中文 message
+- `BusinessException`：持有 `ErrorCode`、message 与字段级 `fields`
 - `GlobalExceptionHandler`：`@RestControllerAdvice`，覆盖 6.4 中所有场景
-- `TraceIdFilter`：`OncePerRequestFilter`，生成 traceId 写入 MDC 与响应头
-- `MetaObjectHandler`：自动填充 `createdAt`/`updatedAt`
-- `SecurityConfig`：无状态会话、放行登录/注册/文档路径、其余需认证、启用方法级安全
+- `PageResult<T>`：分页封装，`from(IPage<T>)` 转换方法，作为成功响应顶层返回
+- `TraceIdFilter`：`OncePerRequestFilter`，traceId 写入 MDC 与 `X-Trace-Id` 响应头，不写响应体
+- `MetaObjectHandler`：仅自动填充 `createdAt`；`updatedAt` 由业务按实际变化刷新
+- `SecurityConfig`：无状态会话、放行注册/登录/文档路径、其余需认证、启用方法级安全
+- `JwtTokenProvider`：HS256 签发/校验，默认 7 天有效期，令牌不写日志
+- `PasswordHasher`：BCrypt（strength ≥ 10）+ 长密码 SHA-256 预哈希
+- `StrictStringDeserializer`：拒绝数字/布尔被静默转成字符串
 
 新增公共类前先确认 `common/` 下是否已有等价实现。

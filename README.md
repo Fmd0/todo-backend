@@ -1,0 +1,93 @@
+# todo-backend
+
+基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」模块：注册、登录、获取当前用户、更新当前用户资料，以及访问令牌的签发与校验。
+
+## 已实现接口
+
+| 方法 | 路径 | 用途 | 认证 | 成功状态 |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | 注册并登录 | 否 | `201` |
+| `POST` | `/api/auth/login` | 登录 | 否 | `200` |
+| `GET` | `/api/users/me` | 获取当前用户信息 | 是 | `200` |
+| `PATCH` | `/api/users/me` | 更新当前用户昵称/头像 | 是 | `200` |
+
+认证使用 `Authorization: Bearer <accessToken>`。令牌有效期 7 天，本期不提供登出、刷新令牌或令牌撤销接口。
+
+## 环境要求
+
+- JDK 17（当前构建基线；升级到 JDK 21 需同步 `pom.xml`、CI 与文档）
+- Maven 3.9+
+- MySQL 8.0+，字符集 `utf8mb4`
+- Docker（可选，用于启动本地 MySQL/Redis，以及运行 Testcontainers 集成测试）
+
+## 快速启动
+
+1. 准备数据库环境变量。`JWT_SECRET` 必须提供，且不少于 32 字节：
+
+```bash
+cp .env.example .env
+# 修改 .env 中的本地数据库密码
+export JWT_SECRET="$(openssl rand -base64 48)"
+export DB_URL="jdbc:mysql://127.0.0.1:3306/todo_backend?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
+export DB_USERNAME=todo
+export DB_PASSWORD="替换为 .env 中的 MYSQL_PASSWORD"
+```
+
+2. 启动 MySQL（或使用本机已有 MySQL）：
+
+```bash
+docker compose up -d mysql
+```
+
+3. 启动应用：
+
+```bash
+mvn spring-boot:run
+# 或
+mvn -B clean package -DskipTests
+java -jar target/todo-backend-0.0.1-SNAPSHOT.jar
+```
+
+Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可通过 `SERVER_PORT` 修改。
+
+## 配置项
+
+| 环境变量 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `JWT_SECRET` | 是 | 无 | 令牌签名密钥，至少 32 字节；生产环境必须使用独立随机值 |
+| `JWT_TTL` | 否 | `7d` | 访问令牌有效期，Spring Duration 格式 |
+| `DB_URL` | 否 | 本机 `todo_backend` | JDBC URL，默认 `serverTimezone=UTC` |
+| `DB_USERNAME` | 否 | `root` | 数据库用户名 |
+| `DB_PASSWORD` | 否 | 空 | 数据库密码 |
+| `SERVER_PORT` | 否 | `8080` | HTTP 端口 |
+| `CORS_ALLOWED_ORIGINS` | 否 | `http://localhost:5173,http://127.0.0.1:5173` | 允许的前端来源，逗号分隔 |
+
+不要把真实密钥或数据库密码写入 `application.yml` 并提交。
+
+## 测试
+
+```bash
+# 单元测试 + WebMvc 测试；不需要数据库和 Docker
+mvn -B clean verify
+
+# Testcontainers 全链路测试；需要 Docker，首次会拉取 mysql:8.4
+RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest
+```
+
+集成测试默认跳过，避免没有 Docker 的环境构建失败。
+
+## 文档与接口调试
+
+- 用户模块接口、表结构、安全约束与实现决策：[docs/user-module.md](docs/user-module.md)
+- Swagger UI：`http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON：`http://localhost:8080/v3/api-docs`
+
+## 常用命令
+
+```bash
+mvn -B clean compile
+mvn -B clean verify
+mvn -B clean package -DskipTests
+docker compose up -d mysql redis
+docker compose down
+```
