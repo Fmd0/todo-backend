@@ -3,14 +3,14 @@ package org.example.todobackend.common.exception;
 import org.springframework.http.HttpStatus;
 
 /**
- * 用户模块对外暴露的错误码。
+ * 项目对外暴露的错误码。
  *
  * <p>错误码字符串是接口契约的一部分，前端会依赖其做分支处理，禁止随意改名。</p>
  */
 public enum ErrorCode {
 
     /** 请求体不是合法的 JSON 对象。 */
-    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "请求体格式不正确"),
+    MALFORMED_REQUEST(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "请求格式不正确"),
 
     /** 登录凭证错误，不区分用户名不存在还是密码错误。 */
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "用户名或密码错误"),
@@ -24,6 +24,9 @@ public enum ErrorCode {
     /** 接口不存在，属于框架级兜底。 */
     NOT_FOUND(HttpStatus.NOT_FOUND, "NOT_FOUND", "接口不存在"),
 
+    /** 任务不存在，或任务不属于当前用户。 */
+    TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "任务不存在"),
+
     /** HTTP 方法不支持，属于框架级兜底。 */
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "请求方法不支持"),
 
@@ -34,7 +37,7 @@ public enum ErrorCode {
     VALIDATION_ERROR(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_ERROR", "请求参数校验失败"),
 
     /** 未预期异常。 */
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "服务器内部错误，请稍后重试");
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "服务器错误");
 
     private final HttpStatus status;
     private final String code;

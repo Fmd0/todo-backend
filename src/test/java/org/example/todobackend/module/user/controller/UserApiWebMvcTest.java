@@ -106,7 +106,7 @@ class UserApiWebMvcTest {
                         .content("{"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("MALFORMED_REQUEST"))
-                .andExpect(jsonPath("$.error.message").value("请求体格式不正确"))
+                .andExpect(jsonPath("$.error.message").value("请求格式不正确"))
                 .andExpect(jsonPath("$.error.fields").doesNotExist());
     }
 

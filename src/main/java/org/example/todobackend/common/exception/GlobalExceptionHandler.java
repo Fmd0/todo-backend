@@ -30,7 +30,7 @@ import java.util.Objects;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final String MALFORMED_MESSAGE = "请求体格式不正确";
+    private static final String MALFORMED_MESSAGE = "请求格式不正确";
 
     /**
      * 业务异常。
@@ -152,6 +152,13 @@ public class GlobalExceptionHandler {
             case "password" -> "密码格式不正确";
             case "nickname" -> "昵称格式不正确";
             case "avatarId" -> "头像不存在";
+            case "title" -> "任务标题格式不正确";
+            case "durationMinutes" -> "专注时长必须是整数";
+            case "timeType" -> "任务时间段不合法";
+            case "date" -> "任务日期格式不正确";
+            case "emoji" -> "任务图标格式不正确";
+            case "iconTone" -> "任务图标背景不合法";
+            case "notes" -> "备注格式不正确";
             default -> "字段格式不正确";
         };
     }
