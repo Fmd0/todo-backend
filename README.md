@@ -1,6 +1,6 @@
 # todo-backend
 
-基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」与「任务」模块：用户注册、登录、当前用户资料、JWT 访问令牌，以及登录用户任务的创建、按日期查询、全量更新与删除。
+基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，以及商城概况、礼品兑换与兑换记录。
 
 ## 已实现接口
 
@@ -14,6 +14,9 @@
 | `POST` | `/api/tasks` | 新增当前用户任务 | 是 | `201` |
 | `PUT` | `/api/tasks/{id}` | 全量更新当前用户任务 | 是 | `200` |
 | `DELETE` | `/api/tasks/{id}` | 物理删除当前用户任务 | 是 | `204` |
+| `GET` | `/api/mall/overview` | 获取商城概况与礼品 | 是 | `200` |
+| `POST` | `/api/mall/items/{itemId}/redemptions` | 兑换礼品 | 是 | `201` |
+| `GET` | `/api/mall/redemptions` | 查看当前用户兑换记录 | 是 | `200` |
 
 认证使用 `Authorization: Bearer <accessToken>`。令牌有效期 7 天，本期不提供登出、刷新令牌或令牌撤销接口。
 
@@ -84,7 +87,7 @@ Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可
 mvn -B clean verify
 
 # Testcontainers 全链路测试；需要 Docker，首次会拉取 mysql:8.4
-RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiIntegrationTest
+RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiIntegrationTest,MallApiIntegrationTest
 ```
 
 集成测试默认跳过，避免没有 Docker 的环境构建失败。
@@ -95,6 +98,7 @@ RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiInte
 
 - 用户模块接口、表结构、安全约束与实现决策：[docs/user-module.md](docs/user-module.md)
 - 任务模块接口、表结构、隔离规则与实现决策：[docs/task-module.md](docs/task-module.md)
+- 积分商城接口、积分流水与兑换快照：[docs/mall-module.md](docs/mall-module.md)
 - Swagger UI：`http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 

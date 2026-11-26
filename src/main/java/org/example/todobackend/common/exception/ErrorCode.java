@@ -27,6 +27,12 @@ public enum ErrorCode {
     /** 任务不存在，或任务不属于当前用户。 */
     TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "任务不存在"),
 
+    /** 商城礼品不存在或已被删除。 */
+    MALL_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "MALL_ITEM_NOT_FOUND", "礼品不存在"),
+
+    /** 当前用户积分不足。 */
+    INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "INSUFFICIENT_POINTS", "积分不足"),
+
     /** HTTP 方法不支持，属于框架级兜底。 */
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "请求方法不支持"),
 

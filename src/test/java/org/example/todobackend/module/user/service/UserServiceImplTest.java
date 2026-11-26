@@ -245,6 +245,30 @@ class UserServiceImplTest {
     }
 
     @Test
+    void lockUserLocksExistingUserRow() {
+        when(userMapper.lockById(USER_ID)).thenReturn(USER_ID);
+
+        userService.lockUser(USER_ID);
+
+        verify(userMapper).lockById(USER_ID);
+    }
+
+    @Test
+    void lockUserRejectsMissingOrBlankUser() {
+        when(userMapper.lockById(USER_ID)).thenReturn(null);
+
+        assertThatThrownBy(() -> userService.lockUser(USER_ID))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        assertThatThrownBy(() -> userService.lockUser(" "))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        verify(userMapper).lockById(USER_ID);
+    }
+
+    @Test
     void updateNicknameRefreshesUpdatedAt() {
         when(userMapper.selectById(USER_ID)).thenReturn(existingUser());
         when(userMapper.update(isNull(), any())).thenReturn(1);

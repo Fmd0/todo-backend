@@ -30,4 +30,11 @@ public interface UserService {
      * 更新当前用户的昵称或头像。
      */
     UserResponse updateCurrentUser(String userId, UpdateProfileRequest request);
+
+    /**
+     * 在当前事务内锁定用户行，供积分等需要按用户串行化的模块使用。
+     *
+     * <p>调用方必须已经处于事务中；用户不存在时抛出 401。</p>
+     */
+    void lockUser(String userId);
 }

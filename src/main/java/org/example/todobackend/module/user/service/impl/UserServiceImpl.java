@@ -20,6 +20,7 @@ import org.example.todobackend.module.user.validation.UserFieldRules;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -126,6 +127,18 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(String userId) {
         return userConverter.toResponse(requireUser(userId));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockUser(String userId) {
+        if (userId == null || userId.isBlank()) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, UNAUTHORIZED_MESSAGE);
+        }
+        String lockedId = userMapper.lockById(userId);
+        if (lockedId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, UNAUTHORIZED_MESSAGE);
+        }
     }
 
     @Override
