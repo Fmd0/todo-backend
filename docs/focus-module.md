@@ -1,6 +1,6 @@
 # 专注模式后端实现说明
 
-本文记录「专注模式」模块的接口、状态机、结算规则、锁顺序与超时扫描实现。用户与令牌见 [用户模块文档](user-module.md)，任务实体见 [任务模块文档](task-module.md)。
+本文记录「专注模式」模块的接口、状态机、结算规则、锁顺序、自动暂停与活跃会话查询实现。用户与令牌见 [用户模块文档](user-module.md)，任务实体见 [任务模块文档](task-module.md)。
 
 ## 1. 接口
 
@@ -9,13 +9,14 @@
 | 方法 | 路径 | 成功状态 |
 | --- | --- | --- |
 | `POST` | `/api/focus-sessions/start` | 201 |
+| `GET` | `/api/focus-sessions/active` | 200 |
 | `POST` | `/api/focus-sessions/{id}/heartbeat` | 200 |
 | `POST` | `/api/focus-sessions/{id}/pause` | 200 |
 | `POST` | `/api/focus-sessions/{id}/resume` | 200 |
 | `POST` | `/api/focus-sessions/{id}/terminate` | 200 |
 | `POST` | `/api/focus-sessions/{id}/complete` | 200 |
 
-不提供查询活跃会话、历史列表、恢复、管理员接口。
+不提供查询历史列表、实时推送、管理员接口。
 
 ### 会话对象
 
@@ -36,11 +37,36 @@
 
 不返回 `userId`、`lastResumeAt`、`lastHeartbeatAt`、`pauseStartedAt` 等内部字段。
 
+### 活跃会话查询
+
+`GET /api/focus-sessions/active` 返回：
+
+```json
+{
+  "session": { "...": "FocusSession" },
+  "task": {
+    "id": "5f0c2a7e-8b1d-4c3e-9a2f-0d6b7c8e9f10",
+    "title": "写周报",
+    "emoji": "📝",
+    "iconTone": "afternoon",
+    "durationMinutes": 30,
+    "focusedSeconds": 600,
+    "completed": false
+  }
+}
+```
+
+- 以 `user_active_focus` 指针为准，只返回 `running` / `paused` 会话；无活跃会话返回 `200` 和 `{"session": null, "task": null}`。
+- 指针指向不存在或终态会话时按无活跃会话返回，**只读**，不修复指针。
+- 自由专注或任务不存在时 `task = null`、`session.taskCompleted = false`。
+- 任务摘要只读，字段固定为 `id`、`title`、`emoji`（无值省略）、`iconTone`、`durationMinutes`、`focusedSeconds`、`completed`；`task.completed` 与 `session.taskCompleted` 一致。
+- 查询不结算、不改变状态、不删除指针。
+
 ## 2. 状态与结算
 
-状态：`running`、`paused`、`completed`、`terminated`、`timeout`。
+状态：`running`、`paused`、`completed`、`terminated`。
 
-结束原因：`normal`、`user_terminated`、`new_session`、`task_deleted`、`heartbeat_timeout`。
+结束原因：`normal`、`user_terminated`、`new_session`、`task_deleted`。
 
 - 所有结算使用服务端时间；一次请求只取一次，响应返回 `serverTime`。
 - 运行段结算：`delta = min(max(0, floor((now-lastResumeAt)/1s)), planned-accumulated)`；`lastResumeAt += delta`，`lastHeartbeatAt = now`。
@@ -48,6 +74,7 @@
 - 达到计划时长：心跳/暂停返回 `completed`/`normal`；终止仍按 `user_terminated` 结束。
 - 完成容差：`max(1, plannedSeconds - 2)`；不足返回 `409 FOCUS_NOT_COMPLETE`，不写会话、任务或指针。
 - `paused` 调用完成返回 `409 FOCUS_NOT_RUNNING`；任务缺失优先，按 `task_deleted` 终止。
+- 终态操作幂等：再次调用任何操作返回当前终态，不重复结算或更新任务。
 
 ## 3. 任务结算
 
@@ -67,42 +94,49 @@
 
 - `start`：锁用户 → 锁旧会话 → 结算旧会话/更新旧任务 → 只读校验新任务（不锁新任务）→ 删除旧指针 → 创建新会话/指针；同一事务只锁旧任务，避免同时持有两个任务锁。
 - 心跳、暂停、继续、终止、完成：锁会话 → 任务 → 指针。
-- 超时扫描：锁会话 → 删除指针；不锁用户、不锁任务。
+- 自动暂停扫描：锁单个会话 → 置 `paused`；不锁任务、不锁用户、不删除指针；每个会话独立事务。
 - 删除指针必须使用 `user_id + session_id` 条件。
 - 同一用户 `start` 由用户行锁串行化；指针唯一约束作为兜底，冲突返回 `409 FOCUS_SESSION_CONFLICT`。
-- 终态操作幂等：返回当前状态，不重复结算或更新任务。
 
-## 5. 心跳超时扫描
+## 5. 心跳超时自动暂停
 
-- 每 10 秒扫描一次；条件为 `status = running AND last_heartbeat_at < now - 20s`。
-- `paused` 不参与扫描。
-- 每条会话独立事务：锁定会话、重新校验阈值、置 `timeout`、`end_reason = heartbeat_timeout`、`ended_at = now`、删除指针。
-- 不结算、不更新任务、不写积分。
-- 扫描使用 Redis 固定锁 `focus:timeout:scan`，TTL 60 秒，持有者 token 校验释放；Redis 不可用时跳过本轮。
-- 数据库条件更新保证即使锁过期/重复扫描也只产生终态。
+- 每 10 秒扫描一次；条件为 `status = running AND last_heartbeat_at < now - 20s`（严格超过 20 秒）。
+- `paused` 不参与扫描；不会再次暂停或自动恢复。
+- 每条会话独立事务：锁定会话、重新校验 `running` 且仍超阈值、置 `paused`、`pause_started_at = now`。
+- **不结算、不更新任务、不设置 `ended_at`/`end_reason`、不删除活跃指针**；`accumulated_seconds`、任务 `focused_seconds`/`completed`/`updated_at` 停留在最后一次心跳结算结果。
+- 自动暂停后的会话仍是活跃会话：活跃查询返回它，可 `resume`、`terminate`，也可被新的 `start` 按 `new_session` 终止。
+- 扫描使用 Redis 固定锁 `focus:timeout:scan`，TTL 60 秒，持有者 token 校验释放；Redis 不可用时跳过本轮。数据库更新仍带 `status = running` 条件保证幂等。
 
 ## 6. 数据库
 
-迁移：[`V5__create_focus_tables.sql`](../src/main/resources/db/migration/V5__create_focus_tables.sql)
+迁移：
+
+- [`V5__create_focus_tables.sql`](../src/main/resources/db/migration/V5__create_focus_tables.sql)
+- [`V6__remove_focus_timeout_status.sql`](../src/main/resources/db/migration/V6__remove_focus_timeout_status.sql)
 
 `focus_sessions`：
 
 - `id`、`user_id`（FK users）、`task_id`（逻辑引用 tasks，不建 FK）、`status`、`planned_seconds`、`accumulated_seconds`、`started_at`、`last_resume_at`、`last_heartbeat_at`、`pause_started_at`、`ended_at`、`end_reason`。
 - 索引 `(user_id, status)`、`(status, last_heartbeat_at)`、`task_id`。
-- CHECK：状态、结束原因、计划/累计范围、活跃/终态字段一致性、暂停字段一致性。
+- CHECK：状态仅 `running/paused/completed/terminated`；结束原因仅四个；活跃/终态字段一致；暂停字段一致。
+- V6 删除 `timeout` / `heartbeat_timeout` 约束，并把历史 `timeout` 记录转为 `paused`；为每个用户最近一条历史记录补活跃指针（不覆盖已有活跃指针）。
 
 `user_active_focus`：
 
 - `user_id` 主键（一个用户最多一个活跃会话）、`session_id` 唯一（FK focus_sessions）、`updated_at`。
+- 活跃会话进入终态时删除指针；自动暂停保留指针。
 
 ## 7. 关键文件
 
 - [FocusController.java](../src/main/java/org/example/todobackend/module/focus/controller/FocusController.java)
 - [FocusServiceImpl.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusServiceImpl.java)
+- [FocusSessionUtils.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusSessionUtils.java)
 - [FocusTimeoutScanner.java](../src/main/java/org/example/todobackend/module/focus/scheduler/FocusTimeoutScanner.java)
 - [FocusTimeoutServiceImpl.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusTimeoutServiceImpl.java)
 - [FocusRedisLock.java](../src/main/java/org/example/todobackend/module/focus/redis/FocusRedisLock.java)
-- [TaskService.java](../src/main/java/org/example/todobackend/module/task/service/TaskService.java)（`settleFocus`/`findFocusTask`）
+- [ActiveFocusResponse.java](../src/main/java/org/example/todobackend/module/focus/dto/ActiveFocusResponse.java)
+- [FocusTaskSummary.java](../src/main/java/org/example/todobackend/module/task/dto/FocusTaskSummary.java)
+- [TaskService.java](../src/main/java/org/example/todobackend/module/task/service/TaskService.java)（`settleFocus` / `findFocusTask` / `findFocusTaskSummary`）
 
 ## 8. 配置
 
@@ -121,16 +155,16 @@ app:
 ```
 
 - 未配置 Redis 时应用仍可启动；扫描获取锁失败会跳过本轮，其他接口不受影响。
-- 测试 profile 默认关闭定时扫描，由单元测试直接调用超时服务。
+- 测试 profile 默认关闭定时扫描，由单元测试直接调用自动暂停服务。
 
 ## 9. 测试
 
 | 测试 | 覆盖内容 |
 | --- | --- |
-| `FocusServiceTest` | 开始、旧会话替换、心跳、暂停、继续、终止、完成容差、任务缺失、终态幂等 |
-| `FocusTimeoutServiceTest` | 20 秒阈值、paused 不超时、终态/不存在跳过、指针删除 |
+| `FocusServiceTest` | 开始、旧会话替换、心跳、暂停、继续、终止、完成容差、任务缺失、终态幂等、活跃查询 |
+| `FocusTimeoutServiceTest` | 20 秒阈值、paused 不扫描、终态/不存在跳过、置 paused 且不结算 |
 | `FocusTimeoutScannerTest` | Redis 锁未获取跳过、逐会话处理、单条失败不影响其他、释放锁 |
-| `FocusApiWebMvcTest` | 六个接口状态码、JSON 字段、401/404/409/422、内部字段不返回 |
-| `FocusApiIntegrationTest` | Testcontainers + MySQL：任务结算、暂停/继续、任务删除、用户隔离、超时服务 |
+| `FocusApiWebMvcTest` | 七个接口状态码、JSON 字段、401/404/409/422、活跃查询空态/任务摘要、内部字段不返回 |
+| `FocusApiIntegrationTest` | Testcontainers + MySQL：任务结算、暂停/继续、任务删除、用户隔离、自动暂停、活跃查询 |
 
 集成测试默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行；测试只使用 Testcontainers 临时库。

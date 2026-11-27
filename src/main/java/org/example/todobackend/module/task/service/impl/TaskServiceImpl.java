@@ -7,6 +7,7 @@ import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.task.convert.TaskConverter;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
@@ -196,6 +197,20 @@ public class TaskServiceImpl implements TaskService {
                 .eq(Task::getId, taskId)
                 .eq(Task::getUserId, userId));
         return Optional.ofNullable(task).map(this::toFocusTaskInfo);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FocusTaskSummary> findFocusTaskSummary(String userId, String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            return Optional.empty();
+        }
+        Task task = taskMapper.selectOne(Wrappers.<Task>lambdaQuery()
+                .eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId));
+        return Optional.ofNullable(task).map(value -> new FocusTaskSummary(
+                value.getId(), value.getTitle(), value.getEmoji(), value.getIconTone(),
+                value.getDurationMinutes(), value.getFocusedSeconds(), value.isCompleted()));
     }
 
     private FocusTaskInfo toFocusTaskInfo(Task task) {

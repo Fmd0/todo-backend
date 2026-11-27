@@ -1,6 +1,7 @@
 package org.example.todobackend.module.task.service;
 
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 
@@ -45,4 +46,9 @@ public interface TaskService {
      * 读取当前用户任务快照，不锁定任务、不修改数据；供终态会话响应展示 taskCompleted。
      */
     Optional<FocusTaskInfo> findFocusTask(String userId, String taskId);
+
+    /**
+     * 读取活跃专注查询所需的只读任务摘要；不锁定、不修改任务。
+     */
+    Optional<FocusTaskSummary> findFocusTaskSummary(String userId, String taskId);
 }

@@ -6,9 +6,9 @@ package org.example.todobackend.module.focus.service;
 public interface FocusTimeoutService {
 
     /**
-     * 重新校验并将会话置为 timeout；不结算、不更新任务。
+     * 重新校验并将会话自动置为 paused；不结算、不更新任务、不删除活跃指针。
      *
      * @return 是否实际改变了状态
      */
-    boolean timeoutIfStale(String sessionId, java.time.LocalDateTime now);
+    boolean pauseIfStale(String sessionId, java.time.LocalDateTime now);
 }

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
+import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 import org.example.todobackend.module.focus.entity.FocusSession;
@@ -12,6 +13,7 @@ import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
 import org.example.todobackend.module.focus.mapper.UserActiveFocusMapper;
 import org.example.todobackend.module.focus.service.FocusService;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.module.task.service.TaskService;
 import org.example.todobackend.module.user.service.UserService;
 import org.springframework.dao.DuplicateKeyException;
@@ -59,7 +61,6 @@ public class FocusServiceImpl implements FocusService {
         this.userService = userService;
         this.clock = clock;
     }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FocusSessionResponse start(String userId, FocusStartRequest request) {
@@ -72,7 +73,6 @@ public class FocusServiceImpl implements FocusService {
             processOldSession(userId, pointer, now);
         }
 
-        boolean taskCompleted = false;
         if (values.taskId() != null) {
             // 只读校验新任务，避免在持有旧会话任务锁的事务里再锁另一个任务。
             FocusTaskInfo taskInfo = taskService.findFocusTask(userId, values.taskId())
@@ -87,7 +87,6 @@ public class FocusServiceImpl implements FocusService {
             if (values.plannedSeconds() > remaining) {
                 throw validation("plannedSeconds", "计划时长不能超过任务剩余时长");
             }
-            taskCompleted = false;
         }
 
         if (pointer != null) {
@@ -123,7 +122,29 @@ public class FocusServiceImpl implements FocusService {
 
         log.info("focus session started, userId={}, sessionId={}, taskId={}",
                 userId, session.getId(), values.taskId());
-        return response(session, taskCompleted, now);
+        return response(session, false, now);
+    }
+    @Override
+    @Transactional(readOnly = true)
+    public ActiveFocusResponse getActive(String userId) {
+        requireUser(userId);
+        LocalDateTime now = now();
+        UserActiveFocus pointer = userActiveFocusMapper.selectById(userId);
+        if (pointer == null) {
+            return new ActiveFocusResponse(null, null);
+        }
+        FocusSession session = focusSessionMapper.selectById(pointer.getSessionId());
+        if (session == null || !userId.equals(session.getUserId())
+                || (!isRunning(session) && !isPaused(session))) {
+            return new ActiveFocusResponse(null, null);
+        }
+
+        FocusTaskSummary task = null;
+        if (session.getTaskId() != null) {
+            task = taskService.findFocusTaskSummary(userId, session.getTaskId()).orElse(null);
+        }
+        boolean taskCompleted = task != null && task.completed();
+        return new ActiveFocusResponse(response(session, taskCompleted, now), task);
     }
 
     @Override

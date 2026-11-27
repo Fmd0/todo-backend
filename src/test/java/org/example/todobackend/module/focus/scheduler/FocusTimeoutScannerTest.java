@@ -51,7 +51,7 @@ class FocusTimeoutScannerTest {
         scanner.scan();
 
         verify(focusSessionMapper, never()).selectTimedOutSessionIds(any(), anyInt());
-        verify(focusTimeoutService, never()).timeoutIfStale(anyString(), any());
+        verify(focusTimeoutService, never()).pauseIfStale(anyString(), any());
         verify(focusRedisLock, never()).unlock(anyString(), anyString());
     }
 
@@ -60,11 +60,11 @@ class FocusTimeoutScannerTest {
         when(focusRedisLock.tryLock(anyString(), anyString(), any())).thenReturn(true);
         when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
                 .thenReturn(List.of("session-1", "session-2"));
-        when(focusTimeoutService.timeoutIfStale(anyString(), any())).thenReturn(true);
+        when(focusTimeoutService.pauseIfStale(anyString(), any())).thenReturn(true);
 
         scanner.scan();
 
-        verify(focusTimeoutService, times(2)).timeoutIfStale(anyString(), any());
+        verify(focusTimeoutService, times(2)).pauseIfStale(anyString(), any());
         verify(focusRedisLock).unlock(anyString(), anyString());
     }
 
@@ -73,13 +73,13 @@ class FocusTimeoutScannerTest {
         when(focusRedisLock.tryLock(anyString(), anyString(), any())).thenReturn(true);
         when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
                 .thenReturn(List.of("session-1", "session-2"));
-        when(focusTimeoutService.timeoutIfStale(eq("session-1"), any()))
+        when(focusTimeoutService.pauseIfStale(eq("session-1"), any()))
                 .thenThrow(new RuntimeException("boom"));
-        when(focusTimeoutService.timeoutIfStale(eq("session-2"), any())).thenReturn(true);
+        when(focusTimeoutService.pauseIfStale(eq("session-2"), any())).thenReturn(true);
 
         scanner.scan();
 
-        verify(focusTimeoutService).timeoutIfStale(eq("session-2"), any());
+        verify(focusTimeoutService).pauseIfStale(eq("session-2"), any());
         verify(focusRedisLock).unlock(anyString(), anyString());
     }
 }

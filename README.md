@@ -1,6 +1,6 @@
 # todo-backend
 
-基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，以及任务/自由专注的开始、心跳、暂停、继续、终止、完成和心跳超时扫描。
+基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，以及任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停。
 
 ## 已实现接口
 
@@ -18,6 +18,7 @@
 | `POST` | `/api/mall/items/{itemId}/redemptions` | 兑换礼品 | 是 | `201` |
 | `GET` | `/api/mall/redemptions` | 查看当前用户兑换记录 | 是 | `200` |
 | `POST` | `/api/focus-sessions/start` | 开始任务/自由专注 | 是 | `201` |
+| `GET` | `/api/focus-sessions/active` | 获取当前活跃会话 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/heartbeat` | 心跳结算 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/pause` | 暂停 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/resume` | 继续 | 是 | `200` |
@@ -113,7 +114,7 @@ RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiInte
 - 用户模块接口、表结构、安全约束与实现决策：[docs/user-module.md](docs/user-module.md)
 - 任务模块接口、表结构、隔离规则与实现决策：[docs/task-module.md](docs/task-module.md)
 - 积分商城接口、积分流水与兑换快照：[docs/mall-module.md](docs/mall-module.md)
-- 专注模式状态机、锁顺序与超时扫描：[docs/focus-module.md](docs/focus-module.md)
+- 专注模式状态机、锁顺序、自动暂停与活跃会话查询：[docs/focus-module.md](docs/focus-module.md)
 - Swagger UI：`http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 

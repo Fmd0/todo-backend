@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.module.focus.entity.FocusSession;
 import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
-import org.example.todobackend.module.focus.mapper.UserActiveFocusMapper;
 import org.example.todobackend.module.focus.service.FocusTimeoutService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,17 +20,14 @@ public class FocusTimeoutServiceImpl implements FocusTimeoutService {
     private static final long TIMEOUT_SECONDS = 20L;
 
     private final FocusSessionMapper focusSessionMapper;
-    private final UserActiveFocusMapper userActiveFocusMapper;
 
-    public FocusTimeoutServiceImpl(FocusSessionMapper focusSessionMapper,
-                                   UserActiveFocusMapper userActiveFocusMapper) {
+    public FocusTimeoutServiceImpl(FocusSessionMapper focusSessionMapper) {
         this.focusSessionMapper = focusSessionMapper;
-        this.userActiveFocusMapper = userActiveFocusMapper;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean timeoutIfStale(String sessionId, LocalDateTime now) {
+    public boolean pauseIfStale(String sessionId, LocalDateTime now) {
         FocusSession session = focusSessionMapper.selectByIdForUpdate(sessionId);
         if (session == null
                 || !FocusSession.STATUS_RUNNING.equals(session.getStatus())
@@ -42,12 +38,10 @@ public class FocusTimeoutServiceImpl implements FocusTimeoutService {
         focusSessionMapper.update(null, Wrappers.<FocusSession>lambdaUpdate()
                 .eq(FocusSession::getId, sessionId)
                 .eq(FocusSession::getStatus, FocusSession.STATUS_RUNNING)
-                .set(FocusSession::getStatus, FocusSession.STATUS_TIMEOUT)
-                .set(FocusSession::getEndReason, FocusSession.REASON_HEARTBEAT_TIMEOUT)
-                .set(FocusSession::getEndedAt, now)
-                .set(FocusSession::getPauseStartedAt, null));
-        userActiveFocusMapper.deleteByUserAndSession(session.getUserId(), sessionId);
-        log.info("focus session timed out, userId={}, sessionId={}", session.getUserId(), sessionId);
+                .lt(FocusSession::getLastHeartbeatAt, now.minusSeconds(TIMEOUT_SECONDS))
+                .set(FocusSession::getStatus, FocusSession.STATUS_PAUSED)
+                .set(FocusSession::getPauseStartedAt, now));
+        log.info("focus session auto-paused, userId={}, sessionId={}", session.getUserId(), sessionId);
         return true;
     }
 }

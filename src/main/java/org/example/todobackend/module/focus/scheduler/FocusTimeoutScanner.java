@@ -63,13 +63,13 @@ public class FocusTimeoutScanner {
                     now.minusSeconds(TIMEOUT_SECONDS), BATCH_SIZE);
             for (String sessionId : sessionIds) {
                 try {
-                    focusTimeoutService.timeoutIfStale(sessionId, now);
+                    focusTimeoutService.pauseIfStale(sessionId, now);
                 } catch (Exception exception) {
-                    log.warn("focus timeout handling failed, sessionId={}", sessionId, exception);
+                    log.warn("focus auto-pause handling failed, sessionId={}", sessionId, exception);
                 }
             }
         } catch (Exception exception) {
-            log.warn("focus timeout scan failed", exception);
+            log.warn("focus auto-pause scan failed", exception);
         } finally {
             focusRedisLock.unlock(LOCK_KEY, owner);
         }

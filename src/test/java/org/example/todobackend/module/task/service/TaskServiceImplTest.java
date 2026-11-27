@@ -7,6 +7,7 @@ import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.task.convert.TaskConverter;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
@@ -382,6 +383,18 @@ class TaskServiceImplTest {
         when(taskMapper.selectOne(any())).thenReturn(null);
         assertThat(taskService.findFocusTask(USER_ID, TASK_ID)).isEmpty();
         assertThat(taskService.findFocusTask(USER_ID, " ")).isEmpty();
+    }
+
+    @Test
+    void findFocusTaskSummaryReturnsReadOnlyFields() {
+        Task task = existingTask(TASK_ID, NOW);
+        when(taskMapper.selectOne(any())).thenReturn(task);
+
+        Optional<FocusTaskSummary> result = taskService.findFocusTaskSummary(USER_ID, TASK_ID);
+
+        assertThat(result).contains(new FocusTaskSummary(TASK_ID, "写周报", "📝", "afternoon",
+                30, 600, true));
+        assertThat(taskService.findFocusTaskSummary(USER_ID, " ")).isEmpty();
     }
 
     private Task existingTask(String id, Instant createdAt) {

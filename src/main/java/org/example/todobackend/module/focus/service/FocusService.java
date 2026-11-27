@@ -1,5 +1,6 @@
 package org.example.todobackend.module.focus.service;
 
+import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 
@@ -9,6 +10,8 @@ import org.example.todobackend.module.focus.dto.FocusStartRequest;
 public interface FocusService {
 
     FocusSessionResponse start(String userId, FocusStartRequest request);
+
+    ActiveFocusResponse getActive(String userId);
 
     FocusSessionResponse heartbeat(String userId, String sessionId);
 

@@ -320,7 +320,7 @@ com.example.<app>
 - Controller 关键路径用 `@WebMvcTest` 覆盖参数校验、异常映射、401/403 与错误结构
 - 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路；无 Docker 环境下默认跳过，需通过 `RUN_INTEGRATION_TESTS=true` 显式开启
 - Service 行覆盖率 ≥ 70%，核心业务分支覆盖率 ≥ 80%
-- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时、锁顺序、空 body、字段类型错误、分页越界、上传超限
+- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、锁顺序、空 body、字段类型错误、分页越界、上传超限
 - 测试之间相互独立，**禁止**顺序依赖
 
 ### 10.1 测试数据与数据库安全
@@ -391,13 +391,13 @@ com.example.<app>
 | user | 注册、登录、当前用户信息、资料更新、JWT 访问令牌 | `users` |
 | task | 登录用户任务创建、按日期查询、全量更新、物理删除；按用户隔离 | `tasks` |
 | mall | 商城概况、礼品兑换、兑换记录；积分以流水为事实来源 | `mall_items` / `point_transactions` / `redeemed_gifts` |
-| focus | 专注会话开始、心跳、暂停、继续、终止、完成、心跳超时扫描 | `focus_sessions` / `user_active_focus` |
+| focus | 专注会话开始、当前活跃会话查询、心跳、暂停、继续、终止、完成、心跳超时自动暂停 | `focus_sessions` / `user_active_focus` |
 
 任务接口必须从访问令牌解析 `users.id` 并按用户隔离数据，**禁止**接受请求体或查询参数中的 `userId`、`owner`。任务的 `completed`、`focusedSeconds` 由后续专注模块维护，任务接口只读；访客任务不进入任务后端，任务表不写入访客记录。
 
 积分商城不新增 `users.points` 或 `user_points` 余额表，积分余额、今日/本周获得均从 `point_transactions` 汇总；`point_transactions` 只追加。兑换和专注奖励等同一用户的积分写入必须串行化，兑换记录保存礼品快照。商城不提供管理员接口、礼品写接口或积分调整接口；礼品由管理员直接写 `mall_items`。
 
-专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描使用 Redis 分布式锁，但数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
+专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描只把 `running` 会话自动置为 `paused`（保留活跃指针，不结算、不更新任务），使用 Redis 分布式锁，但数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
 
 **扩展预留**：消息推送、工作流引擎、多租户、ES 检索、报表导出——本期不实现，但设计时需预留接口（如 `Notifier`、`FileStorageService`）。
 

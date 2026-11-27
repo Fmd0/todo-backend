@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
+import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 import org.example.todobackend.module.focus.service.FocusService;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 @RestController
 @RequestMapping(path = "/api/focus-sessions", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "专注", description = "专注会话开始、心跳、暂停、继续、终止与完成")
+@Tag(name = "专注", description = "专注会话开始、活跃查询、心跳、暂停、继续、终止与完成")
 @SecurityRequirement(name = "bearerAuth")
 public class FocusController {
 
@@ -42,6 +44,12 @@ public class FocusController {
     public FocusSessionResponse start(@AuthenticationPrincipal JwtPrincipal principal,
                                       @RequestBody(required = false) FocusStartRequest request) {
         return focusService.start(userIdOf(principal), request);
+    }
+
+    @Operation(summary = "获取当前活跃专注会话", description = "没有活跃会话时返回 session/task 均为 null")
+    @GetMapping("/active")
+    public ActiveFocusResponse active(@AuthenticationPrincipal JwtPrincipal principal) {
+        return focusService.getActive(userIdOf(principal));
     }
 
     @Operation(summary = "心跳同步并结算")

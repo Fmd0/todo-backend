@@ -1,21 +1,22 @@
 package org.example.todobackend.module.focus.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.example.todobackend.module.focus.entity.FocusSession;
 import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
-import org.example.todobackend.module.focus.mapper.UserActiveFocusMapper;
 import org.example.todobackend.module.focus.service.impl.FocusTimeoutServiceImpl;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,8 +34,6 @@ class FocusTimeoutServiceTest {
 
     @Mock
     private FocusSessionMapper focusSessionMapper;
-    @Mock
-    private UserActiveFocusMapper userActiveFocusMapper;
 
     private FocusTimeoutServiceImpl timeoutService;
 
@@ -45,19 +44,24 @@ class FocusTimeoutServiceTest {
 
     @BeforeEach
     void setUp() {
-        timeoutService = new FocusTimeoutServiceImpl(focusSessionMapper, userActiveFocusMapper);
+        timeoutService = new FocusTimeoutServiceImpl(focusSessionMapper);
     }
 
     @Test
-    void staleRunningSessionBecomesTimeoutAndPointerIsDeleted() {
+    @SuppressWarnings("unchecked")
+    void staleRunningSessionBecomesPausedWithoutSettling() {
         FocusSession session = session("running", NOW.minusSeconds(21));
         when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
 
-        boolean changed = timeoutService.timeoutIfStale(SESSION_ID, NOW);
+        boolean changed = timeoutService.pauseIfStale(SESSION_ID, NOW);
 
         assertThat(changed).isTrue();
-        verify(focusSessionMapper).update(isNull(), any());
-        verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
+        ArgumentCaptor<Wrapper<FocusSession>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(focusSessionMapper).update(isNull(), captor.capture());
+        LambdaUpdateWrapper<FocusSession> wrapper = (LambdaUpdateWrapper<FocusSession>) captor.getValue();
+        assertThat(wrapper.getParamNameValuePairs()).containsValue("paused");
+        assertThat(wrapper.getParamNameValuePairs()).containsValue(NOW);
+        assertThat(wrapper.getSqlSet()).contains("status").contains("pause_started_at");
     }
 
     @Test
@@ -65,28 +69,27 @@ class FocusTimeoutServiceTest {
         FocusSession session = session("running", NOW.minusSeconds(20));
         when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
 
-        assertThat(timeoutService.timeoutIfStale(SESSION_ID, NOW)).isFalse();
+        assertThat(timeoutService.pauseIfStale(SESSION_ID, NOW)).isFalse();
         verify(focusSessionMapper, never()).update(any(), any());
-        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
     }
 
     @Test
-    void pausedSessionIsNeverTimedOut() {
+    void pausedSessionIsNeverScannedAgain() {
         FocusSession session = session("paused", NOW.minusSeconds(100));
         when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
 
-        assertThat(timeoutService.timeoutIfStale(SESSION_ID, NOW)).isFalse();
+        assertThat(timeoutService.pauseIfStale(SESSION_ID, NOW)).isFalse();
         verify(focusSessionMapper, never()).update(any(), any());
     }
 
     @Test
     void terminalOrMissingSessionIsSkipped() {
-        FocusSession session = session("timeout", NOW.minusSeconds(100));
+        FocusSession session = session("terminated", NOW.minusSeconds(100));
         when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
-        assertThat(timeoutService.timeoutIfStale(SESSION_ID, NOW)).isFalse();
+        assertThat(timeoutService.pauseIfStale(SESSION_ID, NOW)).isFalse();
 
         when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(null);
-        assertThat(timeoutService.timeoutIfStale(SESSION_ID, NOW)).isFalse();
+        assertThat(timeoutService.pauseIfStale(SESSION_ID, NOW)).isFalse();
     }
 
     private FocusSession session(String status, LocalDateTime lastHeartbeat) {
@@ -100,8 +103,8 @@ class FocusTimeoutServiceTest {
         session.setLastResumeAt(lastHeartbeat);
         session.setLastHeartbeatAt(lastHeartbeat);
         session.setPauseStartedAt("paused".equals(status) ? lastHeartbeat : null);
-        session.setEndedAt("timeout".equals(status) ? lastHeartbeat : null);
-        session.setEndReason("timeout".equals(status) ? "heartbeat_timeout" : null);
+        session.setEndedAt("terminated".equals(status) ? lastHeartbeat : null);
+        session.setEndReason("terminated".equals(status) ? "user_terminated" : null);
         return session;
     }
 }

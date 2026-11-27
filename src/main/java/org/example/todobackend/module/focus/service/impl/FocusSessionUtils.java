@@ -34,8 +34,7 @@ final class FocusSessionUtils {
 
     static boolean isTerminal(FocusSession session) {
         return FocusSession.STATUS_COMPLETED.equals(session.getStatus())
-                || FocusSession.STATUS_TERMINATED.equals(session.getStatus())
-                || FocusSession.STATUS_TIMEOUT.equals(session.getStatus());
+                || FocusSession.STATUS_TERMINATED.equals(session.getStatus());
     }
 
     static boolean taskMissing(FocusSession session, Optional<FocusTaskInfo> taskInfo) {

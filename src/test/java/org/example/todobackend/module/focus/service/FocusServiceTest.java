@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
+import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 import org.example.todobackend.module.focus.entity.FocusSession;
@@ -13,6 +14,7 @@ import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
 import org.example.todobackend.module.focus.mapper.UserActiveFocusMapper;
 import org.example.todobackend.module.focus.service.impl.FocusServiceImpl;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.module.task.service.TaskService;
 import org.example.todobackend.module.user.service.UserService;
 import org.junit.jupiter.api.BeforeAll;
@@ -409,6 +411,117 @@ class FocusServiceTest {
         assertThatThrownBy(() -> focusService.complete(USER_ID, SESSION_ID))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.FOCUS_NOT_RUNNING));
+    }
+
+    @Test
+    void activeReturnsNullPairWhenNoPointer() {
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(null);
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNull();
+        assertThat(response.task()).isNull();
+        verify(focusSessionMapper, never()).selectById(any());
+        verify(focusSessionMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void activeReturnsRunningFreeSessionWithoutTask() {
+        FocusSession session = session(SESSION_ID, "running", null, 600, 100,
+                NOW_LOCAL.minusSeconds(10), null, null, null);
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(SESSION_ID));
+        when(focusSessionMapper.selectById(SESSION_ID)).thenReturn(session);
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNotNull();
+        assertThat(response.session().id()).isEqualTo(SESSION_ID);
+        assertThat(response.session().status()).isEqualTo("running");
+        assertThat(response.session().accumulatedSeconds()).isEqualTo(100);
+        assertThat(response.session().taskCompleted()).isFalse();
+        assertThat(response.session().serverTime()).isEqualTo(NOW);
+        assertThat(response.task()).isNull();
+        verify(focusSessionMapper, never()).update(any(), any());
+        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
+    }
+
+    @Test
+    void activeReturnsPausedTaskSessionWithConsistentTaskCompleted() {
+        FocusSession session = session(SESSION_ID, "paused", TASK_ID, 600, 300,
+                NOW_LOCAL.minusSeconds(300), NOW_LOCAL.minusSeconds(100), null, null);
+        FocusTaskSummary summary = new FocusTaskSummary(TASK_ID, "写周报", "📝", "afternoon",
+                30, 300, true);
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(SESSION_ID));
+        when(focusSessionMapper.selectById(SESSION_ID)).thenReturn(session);
+        when(taskService.findFocusTaskSummary(USER_ID, TASK_ID)).thenReturn(Optional.of(summary));
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNotNull();
+        assertThat(response.session().status()).isEqualTo("paused");
+        assertThat(response.session().taskCompleted()).isTrue();
+        assertThat(response.task()).isEqualTo(summary);
+        verify(taskService).findFocusTaskSummary(USER_ID, TASK_ID);
+        verify(focusSessionMapper, never()).update(any(), any());
+        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
+    }
+
+    @Test
+    void activeReturnsSessionWithNullTaskWhenTaskMissing() {
+        FocusSession session = session(SESSION_ID, "running", TASK_ID, 600, 100,
+                NOW_LOCAL.minusSeconds(10), null, null, null);
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(SESSION_ID));
+        when(focusSessionMapper.selectById(SESSION_ID)).thenReturn(session);
+        when(taskService.findFocusTaskSummary(USER_ID, TASK_ID)).thenReturn(Optional.empty());
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNotNull();
+        assertThat(response.session().taskCompleted()).isFalse();
+        assertThat(response.task()).isNull();
+        verify(focusSessionMapper, never()).update(any(), any());
+        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
+    }
+
+    @Test
+    void activeIgnoresTerminalMissingOrForeignSessionWithoutRepairingPointer() {
+        FocusSession session = session(SESSION_ID, "terminated", null, 600, 600,
+                NOW_LOCAL.minusSeconds(600), null, NOW_LOCAL.minusSeconds(10), "user_terminated");
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(SESSION_ID));
+        when(focusSessionMapper.selectById(SESSION_ID)).thenReturn(session);
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNull();
+        assertThat(response.task()).isNull();
+        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
+        verify(focusSessionMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void activeIgnoresSessionOwnedByAnotherUser() {
+        FocusSession session = session(SESSION_ID, "running", null, 600, 100,
+                NOW_LOCAL.minusSeconds(10), null, null, null);
+        session.setUserId(OTHER_USER_ID);
+        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(SESSION_ID));
+        when(focusSessionMapper.selectById(SESSION_ID)).thenReturn(session);
+
+        ActiveFocusResponse response = focusService.getActive(USER_ID);
+
+        assertThat(response.session()).isNull();
+        assertThat(response.task()).isNull();
+        verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
+        verify(focusSessionMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void activeMissingUserReturns401() {
+        when(userService.getCurrentUser(USER_ID))
+                .thenThrow(new BusinessException(ErrorCode.UNAUTHORIZED, "登录已失效，请重新登录"));
+
+        assertThatThrownBy(() -> focusService.getActive(USER_ID))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
     }
 
     @Test

@@ -191,7 +191,7 @@ class FocusApiIntegrationTest {
     }
 
     @Test
-    void otherUserCannotOperateSessionAndTimeoutServiceDoesNotTouchTask() {
+    void otherUserCannotOperateSessionAndAutoPauseKeepsPointer() {
         Auth alice = register();
         Auth bob = register();
         JsonNode started = start(alice.token(), Map.of("plannedSeconds", 60));
@@ -204,14 +204,65 @@ class FocusApiIntegrationTest {
                 .isEqualTo("FOCUS_SESSION_NOT_FOUND");
 
         backdateHeartbeat(sessionId, 21);
-        boolean timedOut = focusTimeoutService.timeoutIfStale(
+        boolean paused = focusTimeoutService.pauseIfStale(
                 sessionId, LocalDateTime.ofInstant(Instant.now(), ZoneOffset.UTC));
-        assertThat(timedOut).isTrue();
-        assertThat(focusStatus(sessionId)).isEqualTo("timeout");
-        assertThat(focusEndReason(sessionId)).isEqualTo("heartbeat_timeout");
-        assertThat(pointerCount(alice.userId())).isZero();
+        assertThat(paused).isTrue();
+        assertThat(focusStatus(sessionId)).isEqualTo("paused");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT IFNULL(end_reason, 'NULL') FROM focus_sessions WHERE id = ?",
+                String.class, sessionId)).isEqualTo("NULL");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT IFNULL(ended_at, 'NULL') FROM focus_sessions WHERE id = ?",
+                String.class, sessionId)).isEqualTo("NULL");
+        assertThat(pointerCount(alice.userId())).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM focus_sessions WHERE id = ?", Long.class, sessionId)).isEqualTo(1);
+    }
+
+    @Test
+    void activeQueryRestoresRunningPausedAndTaskSummary() {
+        Auth auth = register();
+        TaskFixture task = createTask(auth.token(), 30);
+
+        JsonNode started = start(auth.token(), Map.of(
+                "taskId", task.id(),
+                "plannedSeconds", 600));
+        String sessionId = started.path("id").asText();
+
+        JsonNode activeRunning = getJson("/api/focus-sessions/active", auth.token());
+        assertThat(activeRunning.path("session").path("id").asText()).isEqualTo(sessionId);
+        assertThat(activeRunning.path("session").path("status").asText()).isEqualTo("running");
+        assertThat(activeRunning.path("session").path("taskCompleted").asBoolean()).isFalse();
+        assertThat(activeRunning.path("task").path("id").asText()).isEqualTo(task.id());
+        assertThat(activeRunning.path("task").path("title").asText()).isEqualTo("专注测试任务");
+        assertThat(activeRunning.path("task").path("durationMinutes").asInt()).isEqualTo(30);
+        assertThat(activeRunning.path("task").path("focusedSeconds").asLong()).isZero();
+        assertThat(activeRunning.path("task").path("completed").asBoolean()).isFalse();
+
+        action(auth.token(), sessionId, "pause");
+        JsonNode activePaused = getJson("/api/focus-sessions/active", auth.token());
+        assertThat(activePaused.path("session").path("status").asText()).isEqualTo("paused");
+        assertThat(activePaused.path("session").path("taskId").asText()).isEqualTo(task.id());
+        assertThat(activePaused.path("task").path("id").asText()).isEqualTo(task.id());
+
+        action(auth.token(), sessionId, "terminate");
+        JsonNode empty = getJson("/api/focus-sessions/active", auth.token());
+        assertThat(empty.path("session").isNull()).isTrue();
+        assertThat(empty.path("task").isNull()).isTrue();
+
+        JsonNode free = start(auth.token(), Map.of("plannedSeconds", 60));
+        JsonNode activeFree = getJson("/api/focus-sessions/active", auth.token());
+        assertThat(activeFree.path("session").path("id").asText()).isEqualTo(free.path("id").asText());
+        assertThat(activeFree.path("session").path("taskId").isNull()).isTrue();
+        assertThat(activeFree.path("task").isNull()).isTrue();
+    }
+
+    private JsonNode getJson(String path, String token) {
+        HttpHeaders headers = headers(token);
+        ResponseEntity<JsonNode> response = restTemplate.exchange(
+                baseUrl() + path, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        return response.getBody();
     }
 
     private Auth register() {

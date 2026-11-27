@@ -4,8 +4,10 @@ import org.example.todobackend.common.config.SecurityConfig;
 import org.example.todobackend.common.config.TimeConfig;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
+import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.service.FocusService;
+import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.security.handler.RestAccessDeniedHandler;
 import org.example.todobackend.security.handler.RestAuthenticationEntryPoint;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -145,6 +148,54 @@ class FocusApiWebMvcTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.fields.plannedSeconds")
                         .value("自由专注时长必须在 60 到 3600 秒之间"));
+    }
+
+    @Test
+    void activeWithoutTokenReturns401() throws Exception {
+        mockMvc.perform(get("/api/focus-sessions/active"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+
+        verify(focusService, never()).getActive(any());
+    }
+
+    @Test
+    void activeNoSessionReturns200WithNullPair() throws Exception {
+        when(focusService.getActive(USER_ID)).thenReturn(new ActiveFocusResponse(null, null));
+
+        mockMvc.perform(get("/api/focus-sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.session").value(nullValue()))
+                .andExpect(jsonPath("$.task").value(nullValue()));
+    }
+
+    @Test
+    void activeTaskSessionReturnsTaskSummaryAndOmitsEmptyEmoji() throws Exception {
+        FocusSessionResponse session = new FocusSessionResponse(
+                SESSION_ID, TASK_ID, "paused", 1800, 600, true,
+                STARTED_AT, null, null, SERVER_TIME);
+        FocusTaskSummary task = new FocusTaskSummary(TASK_ID, "写周报", null, "afternoon",
+                30, 600, true);
+        when(focusService.getActive(USER_ID)).thenReturn(new ActiveFocusResponse(session, task));
+
+        mockMvc.perform(get("/api/focus-sessions/active")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.session.id").value(SESSION_ID))
+                .andExpect(jsonPath("$.session.status").value("paused"))
+                .andExpect(jsonPath("$.session.accumulatedSeconds").value(600))
+                .andExpect(jsonPath("$.session.taskCompleted").value(true))
+                .andExpect(jsonPath("$.session.serverTime").value("2026-11-27T05:10:00.000Z"))
+                .andExpect(jsonPath("$.task.id").value(TASK_ID))
+                .andExpect(jsonPath("$.task.title").value("写周报"))
+                .andExpect(jsonPath("$.task.iconTone").value("afternoon"))
+                .andExpect(jsonPath("$.task.durationMinutes").value(30))
+                .andExpect(jsonPath("$.task.focusedSeconds").value(600))
+                .andExpect(jsonPath("$.task.completed").value(true))
+                .andExpect(jsonPath("$.task.emoji").doesNotExist())
+                .andExpect(jsonPath("$.task.notes").doesNotExist())
+                .andExpect(jsonPath("$.task.date").doesNotExist());
     }
 
     @Test

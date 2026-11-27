@@ -21,14 +21,10 @@ public class FocusSession {
     public static final String STATUS_PAUSED = "paused";
     public static final String STATUS_COMPLETED = "completed";
     public static final String STATUS_TERMINATED = "terminated";
-    public static final String STATUS_TIMEOUT = "timeout";
-
     public static final String REASON_NORMAL = "normal";
     public static final String REASON_USER_TERMINATED = "user_terminated";
     public static final String REASON_NEW_SESSION = "new_session";
     public static final String REASON_TASK_DELETED = "task_deleted";
-    public static final String REASON_HEARTBEAT_TIMEOUT = "heartbeat_timeout";
-
     @TableId(value = "id", type = IdType.INPUT)
     private String id;
 
