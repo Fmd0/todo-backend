@@ -48,6 +48,9 @@ public enum ErrorCode {
     /** 对非运行会话调用完成。 */
     FOCUS_NOT_RUNNING(HttpStatus.CONFLICT, "FOCUS_NOT_RUNNING", "专注会话不在运行中"),
 
+    /** 排行榜 Redis 不可用。 */
+    LEADERBOARD_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "LEADERBOARD_UNAVAILABLE", "排行榜暂不可用，请稍后重试"),
+
     /** HTTP 方法不支持，属于框架级兜底。 */
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "请求方法不支持"),
 

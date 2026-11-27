@@ -28,6 +28,7 @@
 | HikariCP | 5.x | 默认连接池 |
 | Flyway | 10.x | 数据库版本管理，禁止手工改表 |
 | Redis | 7.x | 按模块需要用于缓存/限流；无状态 JWT 不依赖 Redis |
+| Redisson | 3.34.0 | 排行榜刷新分布式锁 |
 | JJWT | 0.12.6 | |
 | MapStruct | 1.6.3 | Entity ↔ DTO 转换 |
 | Lombok | 1.18.x | |
@@ -185,6 +186,7 @@ com.example.<app>
 | `TASK_ALREADY_COMPLETED` | 409 | 开始任务专注时任务已完成或剩余时长为 0 |
 | `FOCUS_NOT_COMPLETE` | 409 | 完成专注时累计时长未达到容差 |
 | `FOCUS_NOT_RUNNING` | 409 | 对非运行会话调用完成 |
+| `LEADERBOARD_UNAVAILABLE` | 503 | 排行榜 Redis 不可用 |
 | `VALIDATION_ERROR` | 422 | 必填缺失、类型错误、长度越界、取值非法 |
 | `INTERNAL_ERROR` | 500 | 未预期异常 |
 
@@ -320,7 +322,7 @@ com.example.<app>
 - Controller 关键路径用 `@WebMvcTest` 覆盖参数校验、异常映射、401/403 与错误结构
 - 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路；无 Docker 环境下默认跳过，需通过 `RUN_INTEGRATION_TESTS=true` 显式开启
 - Service 行覆盖率 ≥ 70%，核心业务分支覆盖率 ≥ 80%
-- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、锁顺序、空 body、字段类型错误、分页越界、上传超限
+- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、排行榜缓存/原子替换、锁顺序、空 body、字段类型错误、分页越界、上传超限
 - 测试之间相互独立，**禁止**顺序依赖
 
 ### 10.1 测试数据与数据库安全
@@ -392,12 +394,15 @@ com.example.<app>
 | task | 登录用户任务创建、按日期查询、全量更新、物理删除；按用户隔离 | `tasks` |
 | mall | 商城概况、礼品兑换、兑换记录；积分以流水为事实来源 | `mall_items` / `point_transactions` / `redeemed_gifts` |
 | focus | 专注会话开始、当前活跃会话查询、心跳、暂停、继续、终止、完成、心跳超时自动暂停 | `focus_sessions` / `user_active_focus` |
+| leaderboard | 日榜/周榜只读查询、Redis 排名与资料缓存、日/周独立定时刷新 | Redis ZSet/Hash；不新增表 |
 
 任务接口必须从访问令牌解析 `users.id` 并按用户隔离数据，**禁止**接受请求体或查询参数中的 `userId`、`owner`。任务的 `completed`、`focusedSeconds` 由后续专注模块维护，任务接口只读；访客任务不进入任务后端，任务表不写入访客记录。
 
 积分商城不新增 `users.points` 或 `user_points` 余额表，积分余额、今日/本周获得均从 `point_transactions` 汇总；`point_transactions` 只追加。兑换和专注奖励等同一用户的积分写入必须串行化，兑换记录保存礼品快照。商城不提供管理员接口、礼品写接口或积分调整接口；礼品由管理员直接写 `mall_items`。
 
 专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描只把 `running` 会话自动置为 `paused`（保留活跃指针，不结算、不更新任务），使用 Redis 分布式锁，但数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
+
+排行榜读接口只从 Redis 读取排名与昵称/头像，不访问数据库；日榜、周榜使用独立 Redisson 锁和专属线程池刷新，先写临时 key 再用 Lua 原子替换正式 key。排行榜只新增 `focus_sessions(started_at, user_id)` 索引，不新增排行榜表。
 
 **扩展预留**：消息推送、工作流引擎、多租户、ES 检索、报表导出——本期不实现，但设计时需预留接口（如 `Notifier`、`FileStorageService`）。
 

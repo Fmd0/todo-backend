@@ -62,6 +62,9 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  leaderboard:
+    refresh-interval-ms: ${LEADERBOARD_REFRESH_INTERVAL_MS:20000}
+    initial-delay-ms: ${LEADERBOARD_INITIAL_DELAY_MS:0}
   focus:
     timeout-scan:
       enabled: ${FOCUS_TIMEOUT_SCAN_ENABLED:true}

@@ -1,6 +1,6 @@
 # todo-backend
 
-基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，以及任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停。
+基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」「排行榜」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停，以及日榜/周榜排行榜、当前用户排名与 Redis 缓存刷新。
 
 ## 已实现接口
 
@@ -24,6 +24,7 @@
 | `POST` | `/api/focus-sessions/{id}/resume` | 继续 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/terminate` | 终止 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/complete` | 完成 | 是 | `200` |
+| `GET` | `/api/leaderboard?period=daily` | 获取当前日榜/周榜 | 是 | `200` |
 
 认证使用 `Authorization: Bearer <accessToken>`。令牌有效期 7 天，本期不提供登出、刷新令牌或令牌撤销接口。
 
@@ -92,6 +93,8 @@ Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可
 | `REDIS_PASSWORD` | 否 | 空 | Redis 密码 |
 | `FOCUS_TIMEOUT_SCAN_ENABLED` | 否 | `true` | 是否开启心跳超时扫描 |
 | `FOCUS_TIMEOUT_SCAN_INTERVAL_MS` | 否 | `10000` | 扫描间隔（毫秒） |
+| `LEADERBOARD_REFRESH_INTERVAL_MS` | 否 | `20000` | 排行榜刷新间隔（毫秒） |
+| `LEADERBOARD_INITIAL_DELAY_MS` | 否 | `0` | 排行榜启动初始延迟（毫秒） |
 
 不要把真实密钥或数据库密码写入 `application.yml` 并提交。
 
@@ -115,6 +118,7 @@ RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiInte
 - 任务模块接口、表结构、隔离规则与实现决策：[docs/task-module.md](docs/task-module.md)
 - 积分商城接口、积分流水与兑换快照：[docs/mall-module.md](docs/mall-module.md)
 - 专注模式状态机、锁顺序、自动暂停与活跃会话查询：[docs/focus-module.md](docs/focus-module.md)
+- 排行榜统计口径、Redis 缓存、Redisson 锁与刷新任务：[docs/leaderboard-module.md](docs/leaderboard-module.md)
 - Swagger UI：`http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 
