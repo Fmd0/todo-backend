@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.task.convert.TaskConverter;
+import org.example.todobackend.module.task.dto.FocusTaskInfo;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
@@ -14,6 +15,7 @@ import org.example.todobackend.module.task.service.TaskService;
 import org.example.todobackend.module.task.validation.TaskFieldRules;
 import org.example.todobackend.module.user.service.UserService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -24,6 +26,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -154,6 +157,50 @@ public class TaskServiceImpl implements TaskService {
             throw taskNotFound();
         }
         log.info("task deleted, userId={}, taskId={}", userId, taskId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public Optional<FocusTaskInfo> settleFocus(String userId, String taskId, long deltaSeconds, LocalDateTime now) {
+        if (deltaSeconds < 0) {
+            throw new IllegalArgumentException("deltaSeconds must not be negative");
+        }
+        Task task = taskMapper.selectForFocusUpdate(taskId, userId);
+        if (task == null) {
+            return Optional.empty();
+        }
+        if (deltaSeconds == 0) {
+            return Optional.of(toFocusTaskInfo(task));
+        }
+
+        long newFocusedSeconds = task.getFocusedSeconds() + deltaSeconds;
+        long requiredSeconds = (long) task.getDurationMinutes() * 60L;
+        boolean completed = task.isCompleted() || newFocusedSeconds >= requiredSeconds;
+        taskMapper.update(null, Wrappers.<Task>lambdaUpdate()
+                .eq(Task::getId, task.getId())
+                .eq(Task::getUserId, userId)
+                .set(Task::getFocusedSeconds, newFocusedSeconds)
+                .set(Task::isCompleted, completed)
+                .set(Task::getUpdatedAt, now));
+        return Optional.of(new FocusTaskInfo(task.getId(), task.getDurationMinutes(),
+                newFocusedSeconds, completed));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<FocusTaskInfo> findFocusTask(String userId, String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            return Optional.empty();
+        }
+        Task task = taskMapper.selectOne(Wrappers.<Task>lambdaQuery()
+                .eq(Task::getId, taskId)
+                .eq(Task::getUserId, userId));
+        return Optional.ofNullable(task).map(this::toFocusTaskInfo);
+    }
+
+    private FocusTaskInfo toFocusTaskInfo(Task task) {
+        return new FocusTaskInfo(task.getId(), task.getDurationMinutes(),
+                task.getFocusedSeconds(), task.isCompleted());
     }
 
     private void requireUser(String userId) {

@@ -33,6 +33,21 @@ public enum ErrorCode {
     /** 当前用户积分不足。 */
     INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "INSUFFICIENT_POINTS", "积分不足"),
 
+    /** 专注会话不存在或不属于当前用户。 */
+    FOCUS_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND, "FOCUS_SESSION_NOT_FOUND", "专注会话不存在"),
+
+    /** 开始专注时活跃指针冲突。 */
+    FOCUS_SESSION_CONFLICT(HttpStatus.CONFLICT, "FOCUS_SESSION_CONFLICT", "专注会话冲突，请重试"),
+
+    /** 开始任务专注时任务已完成或剩余时长为 0。 */
+    TASK_ALREADY_COMPLETED(HttpStatus.CONFLICT, "TASK_ALREADY_COMPLETED", "任务已完成或剩余时长为 0"),
+
+    /** 完成专注时累计时长未达到容差。 */
+    FOCUS_NOT_COMPLETE(HttpStatus.CONFLICT, "FOCUS_NOT_COMPLETE", "专注时间未完成，请继续专注"),
+
+    /** 对非运行会话调用完成。 */
+    FOCUS_NOT_RUNNING(HttpStatus.CONFLICT, "FOCUS_NOT_RUNNING", "专注会话不在运行中"),
+
     /** HTTP 方法不支持，属于框架级兜底。 */
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "请求方法不支持"),
 

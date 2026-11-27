@@ -6,6 +6,7 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.task.convert.TaskConverter;
+import org.example.todobackend.module.task.dto.FocusTaskInfo;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
@@ -27,6 +28,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -319,6 +321,67 @@ class TaskServiceImplTest {
 
     private TaskSaveRequest validRequest() {
         return new TaskSaveRequest("写周报", 30, "afternoon", "2026-11-25", "📝", "afternoon", "先整理数据");
+    }
+
+    @Test
+    void settleFocusAddsSecondsAndCompletesTaskAtCurrentDuration() {
+        Task task = existingTask(TASK_ID, NOW);
+        task.setCompleted(false);
+        task.setFocusedSeconds(0);
+        when(taskMapper.selectForFocusUpdate(TASK_ID, USER_ID)).thenReturn(task);
+        when(taskMapper.update(isNull(), any())).thenReturn(1);
+
+        Optional<FocusTaskInfo> result = taskService.settleFocus(
+                USER_ID, TASK_ID, 1800, LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+
+        assertThat(result).isPresent();
+        assertThat(result.get().focusedSeconds()).isEqualTo(1800);
+        assertThat(result.get().completed()).isTrue();
+        assertThat(result.get().durationMinutes()).isEqualTo(30);
+        verify(taskMapper).update(isNull(), any());
+    }
+
+    @Test
+    void settleFocusZeroDeltaOnlyChecksAndLocksTask() {
+        Task task = existingTask(TASK_ID, NOW);
+        when(taskMapper.selectForFocusUpdate(TASK_ID, USER_ID)).thenReturn(task);
+
+        Optional<FocusTaskInfo> result = taskService.settleFocus(
+                USER_ID, TASK_ID, 0, LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+
+        assertThat(result).contains(new FocusTaskInfo(TASK_ID, 30, 600, true));
+        verify(taskMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void settleFocusReturnsEmptyWhenTaskMissing() {
+        when(taskMapper.selectForFocusUpdate(TASK_ID, USER_ID)).thenReturn(null);
+
+        assertThat(taskService.settleFocus(USER_ID, TASK_ID, 10,
+                LocalDateTime.ofInstant(NOW, ZoneOffset.UTC))).isEmpty();
+        verify(taskMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void settleFocusRejectsNegativeDeltaWithoutQuery() {
+        assertThatThrownBy(() -> taskService.settleFocus(USER_ID, TASK_ID, -1,
+                LocalDateTime.ofInstant(NOW, ZoneOffset.UTC)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        verify(taskMapper, never()).selectForFocusUpdate(any(), any());
+    }
+
+    @Test
+    void findFocusTaskReturnsCurrentSnapshotOrEmpty() {
+        Task task = existingTask(TASK_ID, NOW);
+        when(taskMapper.selectOne(any())).thenReturn(task);
+
+        assertThat(taskService.findFocusTask(USER_ID, TASK_ID))
+                .contains(new FocusTaskInfo(TASK_ID, 30, 600, true));
+
+        when(taskMapper.selectOne(any())).thenReturn(null);
+        assertThat(taskService.findFocusTask(USER_ID, TASK_ID)).isEmpty();
+        assertThat(taskService.findFocusTask(USER_ID, " ")).isEmpty();
     }
 
     private Task existingTask(String id, Instant createdAt) {

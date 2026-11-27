@@ -159,6 +159,8 @@ public class GlobalExceptionHandler {
             case "emoji" -> "任务图标格式不正确";
             case "iconTone" -> "任务图标背景不合法";
             case "notes" -> "备注格式不正确";
+            case "taskId" -> "任务 ID 不合法";
+            case "plannedSeconds" -> "计划时长必须是整数";
             default -> "字段格式不正确";
         };
     }

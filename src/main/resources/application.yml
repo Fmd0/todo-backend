@@ -40,6 +40,12 @@ spring:
       allow-coercion-of-scalars: false
   mvc:
     throw-exception-if-no-handler-found: true
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
 
 mybatis-plus:
   global-config:
@@ -56,6 +62,10 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  focus:
+    timeout-scan:
+      enabled: ${FOCUS_TIMEOUT_SCAN_ENABLED:true}
+      interval-ms: ${FOCUS_TIMEOUT_SCAN_INTERVAL_MS:10000}
   jwt:
     # 必须通过环境变量 JWT_SECRET 提供，至少 32 字节；不提供默认值。
     secret: ${JWT_SECRET:}
