@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  国内 Maven 镜像示例。
+  用法：合并到 ~/.m2/settings.xml 的 <settings> 中，或在 IDEA 的
+  Maven -> User settings file 指向本文件。
+  注意：不要把私有仓库账号、密码提交到仓库。
+  若使用本文件下载过依赖，后续离线构建应继续使用同一 -s；
+  若本地缓存原本来自 Maven Central，直接用 mvn -o，不要混用。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <mirrors>
+        <mirror>
+            <id>aliyunmaven</id>
+            <mirrorOf>central</mirrorOf>
+            <name>Aliyun Maven Public</name>
+            <url>https://maven.aliyun.com/repository/public</url>
+        </mirror>
+    </mirrors>
+</settings>

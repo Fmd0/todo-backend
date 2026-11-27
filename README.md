@@ -34,6 +34,8 @@
 - Redis 7.x（专注超时扫描的分布式锁；未启动时应用仍可运行，但扫描会跳过）
 - Docker（可选，用于启动本地 MySQL/Redis，以及运行 Testcontainers 集成测试）
 
+> 国内网络建议配置 Maven 国内镜像，避免依赖下载卡住。示例见 [docs/maven-settings.example.xml](docs/maven-settings.example.xml)。下载缺失依赖可用 `mvn -s docs/maven-settings.example.xml -Dmaven.repo.local=.m2/repository ...`；若缓存原本来自 Maven Central，直接用 `mvn -o`，不要混用不同 settings。
+
 ## 快速启动
 
 1. 准备数据库环境变量。`JWT_SECRET` 必须提供，且不少于 32 字节：

@@ -38,6 +38,17 @@
 
 **版本红线**：Spring Boot 必须是 3.x（不是 2.x），所有 servlet/validation/persistence 相关 import 必须以 `jakarta.` 开头。
 
+### 2.1 Maven 依赖下载与国内镜像
+
+- 国内网络环境下载 Maven 依赖时，**优先配置国内镜像**，不要直接等待 Maven Central 慢速下载或反复中断。
+- 推荐阿里云公共仓库 `https://maven.aliyun.com/repository/public`；示例见 [`docs/maven-settings.example.xml`](docs/maven-settings.example.xml)。
+- 将 mirror 合并到 `~/.m2/settings.xml`，或在 IDEA 的 Maven 设置中指向该 settings 文件；私有仓库账号/密码不得提交到仓库。
+- 当前环境可显式使用：`mvn -s docs/maven-settings.example.xml -Dmaven.repo.local=.m2/repository ...` 下载缺失依赖（不需要用户私有仓库凭据时）。
+- **不要混用仓库来源做离线构建**：若 `.m2` 缓存原本由 Maven Central 填充，直接用 `mvn -o ...`；若通过镜像 settings 下载，后续 `-o` 也使用同一个 `-s`，否则可能报 `present, but unavailable`。
+- 依赖已完整缓存时可使用离线构建：`mvn -o ...`；缺少依赖时先修镜像，**禁止**通过改版本号、删依赖或跳过测试绕过下载问题。
+- 仓库内的 `.m2/` 仅是本地临时缓存，已加入 `.gitignore`，不得提交。
+- 遇到构建卡住先判断是否为依赖下载：查看 Maven 输出/网络连接，确认后配置镜像重试；不要无脑重复杀进程。
+
 ---
 
 ## 3. 常用命令
