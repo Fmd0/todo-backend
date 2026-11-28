@@ -32,6 +32,10 @@ public class PointTransaction {
     @TableField("reference_id")
     private String referenceId;
 
+    /** 专注奖励事件 ID；focus_reward 必填，其他原因为空。 */
+    @TableField("source_event_id")
+    private String sourceEventId;
+
     private String note;
 
     @TableField("created_at")

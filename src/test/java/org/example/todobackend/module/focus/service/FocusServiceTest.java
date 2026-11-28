@@ -8,10 +8,13 @@ import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
+import org.example.todobackend.module.focus.entity.FocusOutbox;
 import org.example.todobackend.module.focus.entity.FocusSession;
 import org.example.todobackend.module.focus.entity.UserActiveFocus;
+import org.example.todobackend.module.focus.mapper.FocusOutboxMapper;
 import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
 import org.example.todobackend.module.focus.mapper.UserActiveFocusMapper;
+import org.example.todobackend.module.focus.outbox.FocusOutboxRecorder;
 import org.example.todobackend.module.focus.service.impl.FocusServiceImpl;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
 import org.example.todobackend.module.task.dto.FocusTaskSummary;
@@ -39,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -59,6 +63,8 @@ class FocusServiceTest {
     @Mock
     private UserActiveFocusMapper userActiveFocusMapper;
     @Mock
+    private FocusOutboxMapper focusOutboxMapper;
+    @Mock
     private TaskService taskService;
     @Mock
     private UserService userService;
@@ -74,8 +80,10 @@ class FocusServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(focusOutboxMapper.insert(any(FocusOutbox.class))).thenReturn(1);
         focusService = new FocusServiceImpl(
                 focusSessionMapper, userActiveFocusMapper, taskService, userService,
+                new FocusOutboxRecorder(focusOutboxMapper),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -273,6 +281,24 @@ class FocusServiceTest {
         assertThat(response.serverTime()).isEqualTo(NOW);
         assertThat(session.getLastResumeAt()).isEqualTo(NOW_LOCAL.minusSeconds(600).plusSeconds(600));
         verify(focusSessionMapper).update(isNull(), any());
+    }
+
+    @Test
+    void heartbeatWritesOutboxWithActualDelta() {
+        FocusSession session = session(SESSION_ID, "running", null, 1800, 0,
+                NOW_LOCAL.minusSeconds(600), null, null, null);
+        when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
+
+        focusService.heartbeat(USER_ID, SESSION_ID);
+
+        ArgumentCaptor<FocusOutbox> captor = ArgumentCaptor.forClass(FocusOutbox.class);
+        verify(focusOutboxMapper).insert(captor.capture());
+        FocusOutbox event = captor.getValue();
+        assertThat(event.getCause()).isEqualTo("heartbeat");
+        assertThat(event.getDeltaSeconds()).isEqualTo(600);
+        assertThat(event.getAccumulatedSeconds()).isEqualTo(600);
+        assertThat(event.getSettledAt()).isEqualTo(NOW_LOCAL);
+        assertThat(event.getStatus()).isEqualTo("pending");
     }
 
     @Test

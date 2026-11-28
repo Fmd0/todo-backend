@@ -28,7 +28,8 @@
 | HikariCP | 5.x | 默认连接池 |
 | Flyway | 10.x | 数据库版本管理，禁止手工改表 |
 | Redis | 7.x | 按模块需要用于缓存/限流；无状态 JWT 不依赖 Redis |
-| Redisson | 3.34.0 | 排行榜刷新分布式锁 |
+| Redisson | 3.34.0 | 排行榜/专注 outbox 分布式锁 |
+| Spring Kafka | 3.2.x | 专注奖励 outbox 发布与消费 |
 | JJWT | 0.12.6 | |
 | MapStruct | 1.6.3 | Entity ↔ DTO 转换 |
 | Lombok | 1.18.x | |
@@ -322,7 +323,7 @@ com.example.<app>
 - Controller 关键路径用 `@WebMvcTest` 覆盖参数校验、异常映射、401/403 与错误结构
 - 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路；无 Docker 环境下默认跳过，需通过 `RUN_INTEGRATION_TESTS=true` 显式开启
 - Service 行覆盖率 ≥ 70%，核心业务分支覆盖率 ≥ 80%
-- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、排行榜缓存/原子替换、锁顺序、空 body、字段类型错误、分页越界、上传超限
+- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、排行榜缓存/原子替换、专注奖励 outbox/Kafka 幂等、锁顺序、空 body、字段类型错误、分页越界、上传超限
 - 测试之间相互独立，**禁止**顺序依赖
 
 ### 10.1 测试数据与数据库安全
@@ -395,6 +396,7 @@ com.example.<app>
 | mall | 商城概况、礼品兑换、兑换记录；积分以流水为事实来源 | `mall_items` / `point_transactions` / `redeemed_gifts` |
 | focus | 专注会话开始、当前活跃会话查询、心跳、暂停、继续、终止、完成、心跳超时自动暂停 | `focus_sessions` / `user_active_focus` |
 | leaderboard | 日榜/周榜只读查询、Redis 排名与资料缓存、日/周独立定时刷新 | Redis ZSet/Hash；不新增表 |
+| focus-rewards | 个人周统计、连续天数、专注奖励 outbox、Kafka 消费、积分入账 | `focus_outbox` / `user_focus_daily` / `user_focus_streaks` |
 
 任务接口必须从访问令牌解析 `users.id` 并按用户隔离数据，**禁止**接受请求体或查询参数中的 `userId`、`owner`。任务的 `completed`、`focusedSeconds` 由后续专注模块维护，任务接口只读；访客任务不进入任务后端，任务表不写入访客记录。
 
@@ -403,6 +405,8 @@ com.example.<app>
 专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描只把 `running` 会话自动置为 `paused`（保留活跃指针，不结算、不更新任务），使用 Redis 分布式锁，但数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
 
 排行榜读接口只从 Redis 读取排名与昵称/头像，不访问数据库；日榜、周榜使用独立 Redisson 锁和专属线程池刷新，先写临时 key 再用 Lua 原子替换正式 key。排行榜只新增 `focus_sessions(started_at, user_id)` 索引，不新增排行榜表。
+
+专注奖励采用事务性 outbox：专注结算事务只写 `focus_outbox`，独立 `focusOutboxTaskScheduler` 发布到 Kafka，消费者按 `source_event_id` 幂等写入积分流水、`user_focus_daily`、`user_focus_streaks`。Kafka 不进入专注数据库事务；连续天数按 `Asia/Shanghai` 自然日和每日 120 秒达标计算。
 
 **扩展预留**：消息推送、工作流引擎、多租户、ES 检索、报表导出——本期不实现，但设计时需预留接口（如 `Notifier`、`FileStorageService`）。
 

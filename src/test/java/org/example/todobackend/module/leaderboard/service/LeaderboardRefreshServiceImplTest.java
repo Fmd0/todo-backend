@@ -3,7 +3,7 @@ package org.example.todobackend.module.leaderboard.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardAggregate;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardMapper;
-import org.example.todobackend.module.leaderboard.redis.RedissonClientProvider;
+import org.example.todobackend.infrastructure.redis.RedissonClientProvider;
 import org.example.todobackend.module.leaderboard.service.impl.LeaderboardRefreshServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

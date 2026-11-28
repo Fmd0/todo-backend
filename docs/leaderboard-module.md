@@ -106,7 +106,7 @@ CREATE INDEX idx_focus_sessions_started_user
 - [LeaderboardRefreshScheduler.java](../src/main/java/org/example/todobackend/module/leaderboard/scheduler/LeaderboardRefreshScheduler.java)
 - [LeaderboardMapper.java](../src/main/java/org/example/todobackend/module/leaderboard/mapper/LeaderboardMapper.java)
 - [LeaderboardWindow.java](../src/main/java/org/example/todobackend/module/leaderboard/service/LeaderboardWindow.java)
-- [RedissonClientProvider.java](../src/main/java/org/example/todobackend/module/leaderboard/redis/RedissonClientProvider.java)
+- [RedissonClientProvider.java](../src/main/java/org/example/todobackend/infrastructure/redis/RedissonClientProvider.java)
 - [LeaderboardExecutorConfig.java](../src/main/java/org/example/todobackend/module/leaderboard/config/LeaderboardExecutorConfig.java)
 
 ## 7. 配置

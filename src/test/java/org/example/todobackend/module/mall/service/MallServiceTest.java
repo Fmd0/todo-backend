@@ -18,6 +18,7 @@ import org.example.todobackend.module.mall.mapper.PointTransactionMapper;
 import org.example.todobackend.module.mall.mapper.RedeemedGiftMapper;
 import org.example.todobackend.module.mall.service.impl.MallServiceImpl;
 import org.example.todobackend.module.user.service.UserService;
+import org.springframework.dao.DuplicateKeyException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -291,6 +292,46 @@ class MallServiceTest {
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
 
         verify(redeemedGiftMapper, never()).selectList(any());
+    }
+
+    @Test
+    void addFocusRewardWritesPositiveTransactionWithSourceEvent() {
+        when(pointTransactionMapper.insert(any(PointTransaction.class))).thenReturn(1);
+        LocalDateTime createdAt = LocalDateTime.ofInstant(NOW, ZoneOffset.UTC);
+
+        boolean inserted = mallService.addFocusReward(
+                USER_ID, 300, "session-1", "event-1", createdAt);
+
+        assertThat(inserted).isTrue();
+        ArgumentCaptor<PointTransaction> captor = ArgumentCaptor.forClass(PointTransaction.class);
+        verify(pointTransactionMapper).insert(captor.capture());
+        PointTransaction transaction = captor.getValue();
+        assertThat(transaction.getUserId()).isEqualTo(USER_ID);
+        assertThat(transaction.getAmount()).isEqualTo(300);
+        assertThat(transaction.getReason()).isEqualTo("focus_reward");
+        assertThat(transaction.getReferenceId()).isEqualTo("session-1");
+        assertThat(transaction.getSourceEventId()).isEqualTo("event-1");
+        assertThat(transaction.getCreatedAt()).isEqualTo(createdAt);
+        verify(userService).lockUser(USER_ID);
+    }
+
+    @Test
+    void addFocusRewardDuplicateSourceEventReturnsFalse() {
+        when(pointTransactionMapper.insert(any(PointTransaction.class)))
+                .thenThrow(new DuplicateKeyException("duplicate source event"));
+
+        boolean inserted = mallService.addFocusReward(
+                USER_ID, 300, "session-1", "event-1", LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+
+        assertThat(inserted).isFalse();
+    }
+
+    @Test
+    void addFocusRewardRejectsNonPositiveAmount() {
+        assertThatThrownBy(() -> mallService.addFocusReward(
+                USER_ID, 0, "session-1", "event-1", LocalDateTime.ofInstant(NOW, ZoneOffset.UTC)))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(userService, never()).lockUser(USER_ID);
     }
 
     private MallItem mallItem(String id, int points, String tag) {

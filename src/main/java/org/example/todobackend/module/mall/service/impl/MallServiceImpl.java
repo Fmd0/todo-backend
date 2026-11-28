@@ -20,8 +20,10 @@ import org.example.todobackend.module.mall.mapper.PointTransactionMapper;
 import org.example.todobackend.module.mall.mapper.RedeemedGiftMapper;
 import org.example.todobackend.module.mall.service.MallService;
 import org.example.todobackend.module.user.service.UserService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -72,6 +74,33 @@ public class MallServiceImpl implements MallService {
         this.redeemedGiftConverter = redeemedGiftConverter;
         this.userService = userService;
         this.clock = clock;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public boolean addFocusReward(String userId,
+                                  long amount,
+                                  String sessionId,
+                                  String sourceEventId,
+                                  LocalDateTime createdAt) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("focus reward amount must be positive");
+        }
+        userService.lockUser(userId);
+        PointTransaction transaction = new PointTransaction();
+        transaction.setId(UUID.randomUUID().toString());
+        transaction.setUserId(userId);
+        transaction.setAmount(amount);
+        transaction.setReason(MallConstants.REASON_FOCUS_REWARD);
+        transaction.setReferenceId(sessionId);
+        transaction.setSourceEventId(sourceEventId);
+        transaction.setNote(null);
+        transaction.setCreatedAt(createdAt);
+        try {
+            return pointTransactionMapper.insert(transaction) == 1;
+        } catch (DuplicateKeyException exception) {
+            return false;
+        }
     }
 
     @Override

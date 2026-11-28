@@ -6,7 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.module.leaderboard.dto.LeaderboardMetadata;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardAggregate;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardMapper;
-import org.example.todobackend.module.leaderboard.redis.RedissonClientProvider;
+import org.example.todobackend.infrastructure.redis.RedissonClientProvider;
 import org.example.todobackend.module.leaderboard.service.LeaderboardPeriod;
 import org.example.todobackend.module.leaderboard.service.LeaderboardRefreshService;
 import org.example.todobackend.module.leaderboard.service.LeaderboardWindow;

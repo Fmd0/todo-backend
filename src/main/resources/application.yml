@@ -46,6 +46,24 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 2s
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: ${FOCUS_KAFKA_CONSUMER_GROUP:focus-reward-consumer}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: manual
 
 mybatis-plus:
   global-config:
@@ -66,6 +84,11 @@ app:
     refresh-interval-ms: ${LEADERBOARD_REFRESH_INTERVAL_MS:20000}
     initial-delay-ms: ${LEADERBOARD_INITIAL_DELAY_MS:0}
   focus:
+    outbox:
+      enabled: ${FOCUS_OUTBOX_ENABLED:true}
+    kafka:
+      topic: ${FOCUS_KAFKA_TOPIC:focus.settled}
+      consumer-group: ${FOCUS_KAFKA_CONSUMER_GROUP:focus-reward-consumer}
     timeout-scan:
       enabled: ${FOCUS_TIMEOUT_SCAN_ENABLED:true}
       interval-ms: ${FOCUS_TIMEOUT_SCAN_INTERVAL_MS:10000}

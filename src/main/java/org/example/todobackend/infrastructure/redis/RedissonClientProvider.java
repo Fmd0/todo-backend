@@ -1,4 +1,4 @@
-package org.example.todobackend.module.leaderboard.redis;
+package org.example.todobackend.infrastructure.redis;
 
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;

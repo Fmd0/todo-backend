@@ -1,6 +1,6 @@
 # todo-backend
 
-基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」「排行榜」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停，以及日榜/周榜排行榜、当前用户排名与 Redis 缓存刷新。
+基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」「排行榜」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停，日榜/周榜排行榜、当前用户排名与 Redis 缓存刷新，以及个人周专注统计、连续专注天数、专注奖励 outbox/Kafka 消费和积分自动入账。
 
 ## 已实现接口
 
@@ -25,6 +25,8 @@
 | `POST` | `/api/focus-sessions/{id}/terminate` | 终止 | 是 | `200` |
 | `POST` | `/api/focus-sessions/{id}/complete` | 完成 | 是 | `200` |
 | `GET` | `/api/leaderboard?period=daily` | 获取当前日榜/周榜 | 是 | `200` |
+| `GET` | `/api/users/me/focus-stats/weekly` | 当前自然周每日专注统计 | 是 | `200` |
+| `GET` | `/api/users/me/focus-streak` | 有效连续专注天数 | 是 | `200` |
 
 认证使用 `Authorization: Bearer <accessToken>`。令牌有效期 7 天，本期不提供登出、刷新令牌或令牌撤销接口。
 
@@ -33,7 +35,8 @@
 - JDK 17（当前构建基线；升级到 JDK 21 需同步 `pom.xml`、CI 与文档）
 - Maven 3.9+
 - MySQL 8.0+，字符集 `utf8mb4`
-- Redis 7.x（专注超时扫描的分布式锁；未启动时应用仍可运行，但扫描会跳过）
+- Redis 7.x（专注超时扫描/排行榜/outbox 的分布式锁与缓存；未启动时读接口按模块返回 503）
+- Kafka 3.7+（`localhost:9092`，topic `focus.settled`，consumer group `focus-reward-consumer`）
 - Docker（可选，用于启动本地 MySQL/Redis，以及运行 Testcontainers 集成测试）
 
 > 国内网络建议配置 Maven 国内镜像，避免依赖下载卡住。示例见 [docs/maven-settings.example.xml](docs/maven-settings.example.xml)。下载缺失依赖可用 `mvn -s docs/maven-settings.example.xml -Dmaven.repo.local=.m2/repository ...`；若缓存原本来自 Maven Central，直接用 `mvn -o`，不要混用不同 settings。
@@ -95,6 +98,10 @@ Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可
 | `FOCUS_TIMEOUT_SCAN_INTERVAL_MS` | 否 | `10000` | 扫描间隔（毫秒） |
 | `LEADERBOARD_REFRESH_INTERVAL_MS` | 否 | `20000` | 排行榜刷新间隔（毫秒） |
 | `LEADERBOARD_INITIAL_DELAY_MS` | 否 | `0` | 排行榜启动初始延迟（毫秒） |
+| `KAFKA_BOOTSTRAP_SERVERS` | 否 | `localhost:9092` | Kafka 地址 |
+| `FOCUS_OUTBOX_ENABLED` | 否 | `true` | 是否开启专注奖励 outbox 发布 |
+| `FOCUS_KAFKA_TOPIC` | 否 | `focus.settled` | 专注结算事件 topic |
+| `FOCUS_KAFKA_CONSUMER_GROUP` | 否 | `focus-reward-consumer` | 专注奖励消费组 |
 
 不要把真实密钥或数据库密码写入 `application.yml` 并提交。
 
@@ -119,6 +126,7 @@ RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiInte
 - 积分商城接口、积分流水与兑换快照：[docs/mall-module.md](docs/mall-module.md)
 - 专注模式状态机、锁顺序、自动暂停与活跃会话查询：[docs/focus-module.md](docs/focus-module.md)
 - 排行榜统计口径、Redis 缓存、Redisson 锁与刷新任务：[docs/leaderboard-module.md](docs/leaderboard-module.md)
+- 个人周统计、连续天数、奖励 outbox 与 Kafka 消费：[docs/focus-rewards-module.md](docs/focus-rewards-module.md)
 - Swagger UI：`http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
 

@@ -98,6 +98,7 @@ GET /api/mall/redemptions
 - 流水只追加；余额不得为负。
 - 同一用户的积分写入必须串行化。兑换通过用户模块 `UserService.lockUser` 锁定 `users` 行，事务使用 `READ_COMMITTED`。
 - 专注模块后续写入 `focus_reward`、管理员调整流水时，也必须先锁定同一用户行。
+- V8 起 `point_transactions.source_event_id` 为可空唯一字段；`focus_reward` 流水必须由专注奖励消费者填写事件 ID，其他原因保持空。
 
 ## 4. 数据库
 
