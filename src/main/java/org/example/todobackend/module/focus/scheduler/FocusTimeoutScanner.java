@@ -14,12 +14,6 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
-/**
- * 心跳超时扫描任务。
- *
- * <p>运行在专属单线程 TaskScheduler 上，ShedLock 保证多实例同一时刻只有一个扫描在跑；
- * 数据库条件更新独立保证幂等。每条会话独立事务处理，单条失败不影响其他会话。</p>
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "app.focus.timeout-scan", name = "enabled", havingValue = "true", matchIfMissing = true)

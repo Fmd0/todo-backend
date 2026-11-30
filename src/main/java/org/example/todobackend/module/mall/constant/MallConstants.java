@@ -3,14 +3,8 @@ package org.example.todobackend.module.mall.constant;
 import java.time.ZoneId;
 import java.util.Set;
 
-/**
- * 积分商城常量。
- */
 public final class MallConstants {
 
-    /**
-     * 今日/本周获得按上海自然日、自然周统计。
-     */
     public static final ZoneId MALL_ZONE = ZoneId.of("Asia/Shanghai");
 
     public static final String REASON_FOCUS_REWARD = "focus_reward";

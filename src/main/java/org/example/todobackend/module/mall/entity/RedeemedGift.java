@@ -9,9 +9,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * 兑换记录实体，保存兑换时的礼品快照。
- */
 @Getter
 @Setter
 @TableName("redeemed_gifts")

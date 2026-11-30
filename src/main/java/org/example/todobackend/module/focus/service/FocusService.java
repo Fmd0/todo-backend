@@ -4,9 +4,6 @@ import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 
-/**
- * 专注模式业务接口。
- */
 public interface FocusService {
 
     FocusSessionResponse start(String userId, FocusStartRequest request);

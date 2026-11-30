@@ -236,10 +236,8 @@ class UserApiWebMvcTest {
     }
 
     @Test
-    void patchWithExplicitNullNicknamePassesNullToService() throws Exception {
-        when(userService.updateCurrentUser(eq(USER_ID), any()))
-                .thenThrow(new BusinessException(ErrorCode.VALIDATION_ERROR, "昵称不能为空",
-                        Map.of("nickname", "昵称不能为空")));
+    void patchWithExplicitNullNicknameSkipsFieldValidation() throws Exception {
+        when(userService.updateCurrentUser(eq(USER_ID), any())).thenReturn(userResponse());
 
         mockMvc.perform(patch("/api/users/me")
                         .header(HttpHeaders.AUTHORIZATION, bearerToken())
@@ -247,8 +245,9 @@ class UserApiWebMvcTest {
                         .content("""
                                 {"nickname":null}
                                 """))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.error.fields.nickname").value("昵称不能为空"));
+                .andExpect(status().isOk());
+
+        verify(userService).updateCurrentUser(eq(USER_ID), any());
     }
 
     @Test
@@ -297,11 +296,7 @@ class UserApiWebMvcTest {
     }
 
     @Test
-    void unknownAvatarReturns422() throws Exception {
-        when(userService.updateCurrentUser(eq(USER_ID), any()))
-                .thenThrow(new BusinessException(ErrorCode.VALIDATION_ERROR, "头像不存在",
-                        Map.of("avatarId", "头像不存在")));
-
+    void unknownAvatarReturns422BeforeService() throws Exception {
         mockMvc.perform(patch("/api/users/me")
                         .header(HttpHeaders.AUTHORIZATION, bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -310,6 +305,35 @@ class UserApiWebMvcTest {
                                 """))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.fields.avatarId").value("头像不存在"));
+
+        verify(userService, never()).updateCurrentUser(any(), any());
+    }
+
+    @Test
+    void tooShortUsernameReturns422BeforeService() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"a","password":"123456"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.fields.username").value("用户名至少需要 2 个字符"));
+
+        verify(userService, never()).register(any());
+    }
+
+    @Test
+    void tooShortPasswordReturns422BeforeService() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"demo","password":"12345"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.fields.password").value("密码至少需要 6 位"));
+
+        verify(userService, never()).register(any());
     }
 
     private String bearerToken() {

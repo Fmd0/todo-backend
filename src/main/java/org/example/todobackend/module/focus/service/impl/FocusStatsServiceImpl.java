@@ -24,9 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 个人周专注与连续天数查询，直接读数据库。
- */
 @Service
 public class FocusStatsServiceImpl implements FocusStatsService {
 
@@ -56,8 +53,8 @@ public class FocusStatsServiceImpl implements FocusStatsService {
     public WeeklyFocusStatsResponse getWeekly(String userId) {
         requireUser(userId);
         FocusWeekWindow window = FocusWeekWindow.of(clock.instant());
-        List<DailyFocusAggregate> rows = focusStatsMapper.sumDaily(userId, window.currentStartUtc(),
-                                                                   window.currentEndUtc());
+        List<DailyFocusAggregate> rows = focusStatsMapper.sumDaily(userId, window.getCurrentStartUtc(),
+                                                                   window.getCurrentEndUtc());
         Map<LocalDate, Long> byDate = new HashMap<>();
         for (DailyFocusAggregate row : rows) {
             byDate.merge(row.getFocusDate(), row.getFocusSeconds(), Long::sum);
@@ -65,13 +62,13 @@ public class FocusStatsServiceImpl implements FocusStatsService {
         List<DailyFocusDay> days = new ArrayList<>(7);
         long total = 0L;
         for (int i = 0; i < 7; i++) {
-            LocalDate date = window.weekStart().plusDays(i);
+            LocalDate date = window.getWeekStart().plusDays(i);
             long seconds = byDate.getOrDefault(date, 0L);
             total += seconds;
             days.add(new DailyFocusDay(date, seconds, seconds / 60L));
         }
-        Long previous = focusStatsMapper.sumSeconds(userId, window.previousStartUtc(), window.previousEndUtc());
-        return new WeeklyFocusStatsResponse(window.weekStart(), window.weekEnd(), total, total / 60L,
+        Long previous = focusStatsMapper.sumSeconds(userId, window.getPreviousStartUtc(), window.getPreviousEndUtc());
+        return new WeeklyFocusStatsResponse(window.getWeekStart(), window.getWeekEnd(), total, total / 60L,
                                             previous == null ? 0L : previous, List.copyOf(days));
     }
 

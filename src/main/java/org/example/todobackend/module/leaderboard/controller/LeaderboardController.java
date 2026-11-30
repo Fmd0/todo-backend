@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 排行榜只读接口。当前用户只由访问令牌确定。
- */
 @RestController
 @RequestMapping(path = "/api/leaderboard", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "排行榜", description = "当前日榜/周榜与当前用户排名")
@@ -39,9 +36,9 @@ public class LeaderboardController {
     }
 
     private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
+        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
         }
-        return principal.userId();
+        return principal.getUserId();
     }
 }

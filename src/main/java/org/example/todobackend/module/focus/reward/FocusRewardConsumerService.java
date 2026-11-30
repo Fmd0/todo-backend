@@ -18,9 +18,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
-/**
- * 专注奖励消费者事务：积分流水、每日汇总、连续天数同事务提交。
- */
 @Slf4j
 @Service
 public class FocusRewardConsumerService {
@@ -53,24 +50,25 @@ public class FocusRewardConsumerService {
 
     @Transactional(rollbackFor = Exception.class)
     public void handle(FocusSettledEvent event) {
-        if (event == null || event.deltaSeconds() <= 0) {
+        if (event == null || event.getDeltaSeconds() <= 0) {
             return;
         }
-        userService.lockUser(event.userId());
-        long amount = Math.multiplyExact((long) event.deltaSeconds(), POINTS_PER_SECOND);
-        boolean inserted = mallService.addFocusReward(event.userId(), amount, event.sessionId(), event.eventId(),
-                                                      LocalDateTime.ofInstant(event.settledAt(), ZoneOffset.UTC));
+        userService.lockUser(event.getUserId());
+        long amount = Math.multiplyExact((long) event.getDeltaSeconds(), POINTS_PER_SECOND);
+        boolean inserted = mallService.addFocusReward(event.getUserId(), amount, event.getSessionId(),
+                                                      event.getEventId(),
+                                                      LocalDateTime.ofInstant(event.getSettledAt(), ZoneOffset.UTC));
         if (!inserted) {
-            log.info("focus reward duplicate ignored, eventId={}", event.eventId());
+            log.info("focus reward duplicate ignored, eventId={}", event.getEventId());
             return;
         }
 
-        LocalDate focusDate = event.settledAt().atZone(ZONE).toLocalDate();
-        LocalDateTime settledUtc = LocalDateTime.ofInstant(event.settledAt(), ZoneOffset.UTC);
+        LocalDate focusDate = event.getSettledAt().atZone(ZONE).toLocalDate();
+        LocalDateTime settledUtc = LocalDateTime.ofInstant(event.getSettledAt(), ZoneOffset.UTC);
         LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
-        boolean newlyQualified = updateDaily(event.userId(), focusDate, event.deltaSeconds(), settledUtc, now);
+        boolean newlyQualified = updateDaily(event.getUserId(), focusDate, event.getDeltaSeconds(), settledUtc, now);
         if (newlyQualified) {
-            updateStreak(event.userId(), focusDate, now);
+            updateStreak(event.getUserId(), focusDate, now);
         }
     }
 

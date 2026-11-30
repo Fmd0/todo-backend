@@ -8,9 +8,6 @@ import org.example.todobackend.module.focus.entity.UserFocusDaily;
 
 import java.time.LocalDate;
 
-/**
- * 每日专注汇总 Mapper。
- */
 public interface UserFocusDailyMapper {
 
     @Select("""

@@ -12,9 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * 未认证访问受保护接口时返回统一的 401 JSON。
- */
 @Component
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

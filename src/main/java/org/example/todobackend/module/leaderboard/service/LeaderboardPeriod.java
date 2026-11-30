@@ -6,9 +6,6 @@ import org.example.todobackend.common.exception.ErrorCode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * 排行榜周期。周期固定按 Asia/Shanghai 计算。
- */
 public enum LeaderboardPeriod {
 
     DAILY("daily", "leaderboard:daily"), WEEKLY("weekly", "leaderboard:weekly");

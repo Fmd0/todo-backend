@@ -2,9 +2,6 @@ package org.example.todobackend.module.task.constant;
 
 import java.util.Set;
 
-/**
- * 任务模块常量。
- */
 public final class TaskConstants {
 
     public static final String DEFAULT_ICON_TONE = "neutral";

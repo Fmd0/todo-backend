@@ -19,11 +19,11 @@ class LeaderboardWindowTest {
     void dailyWindowUsesShanghaiDayAndUtcDatabaseBounds() {
         LeaderboardWindow window = LeaderboardWindow.of(LeaderboardPeriod.DAILY, NOW);
 
-        assertThat(window.keySuffix()).isEqualTo("2026-11-27");
-        assertThat(window.periodLabel()).isEqualTo("11月27日 星期五");
-        assertThat(window.startUtc()).isEqualTo(LocalDateTime.of(2026, 11, 26, 16, 0));
-        assertThat(window.endUtc()).isEqualTo(LocalDateTime.of(2026, 11, 27, 16, 0));
-        assertThat(window.ttl()).isEqualTo(Duration.ofDays(2));
+        assertThat(window.getKeySuffix()).isEqualTo("2026-11-27");
+        assertThat(window.getPeriodLabel()).isEqualTo("11月27日 星期五");
+        assertThat(window.getStartUtc()).isEqualTo(LocalDateTime.of(2026, 11, 26, 16, 0));
+        assertThat(window.getEndUtc()).isEqualTo(LocalDateTime.of(2026, 11, 27, 16, 0));
+        assertThat(window.getTtl()).isEqualTo(Duration.ofDays(2));
         assertThat(window.zsetKey()).isEqualTo("leaderboard:daily:zset:2026-11-27");
         assertThat(window.metaKey()).isEqualTo("leaderboard:daily:meta:2026-11-27");
     }
@@ -32,11 +32,11 @@ class LeaderboardWindowTest {
     void weeklyWindowStartsMondayAndUsesShanghaiWeek() {
         LeaderboardWindow window = LeaderboardWindow.of(LeaderboardPeriod.WEEKLY, NOW);
 
-        assertThat(window.keySuffix()).isEqualTo("2026-11-23");
-        assertThat(window.periodLabel()).isEqualTo("11月23日 - 11月29日");
-        assertThat(window.startUtc()).isEqualTo(LocalDateTime.of(2026, 11, 22, 16, 0));
-        assertThat(window.endUtc()).isEqualTo(LocalDateTime.of(2026, 11, 29, 16, 0));
-        assertThat(window.ttl()).isEqualTo(Duration.ofDays(14));
+        assertThat(window.getKeySuffix()).isEqualTo("2026-11-23");
+        assertThat(window.getPeriodLabel()).isEqualTo("11月23日 - 11月29日");
+        assertThat(window.getStartUtc()).isEqualTo(LocalDateTime.of(2026, 11, 22, 16, 0));
+        assertThat(window.getEndUtc()).isEqualTo(LocalDateTime.of(2026, 11, 29, 16, 0));
+        assertThat(window.getTtl()).isEqualTo(Duration.ofDays(14));
         assertThat(window.zsetKey()).isEqualTo("leaderboard:weekly:zset:2026-11-23");
     }
 
@@ -45,8 +45,8 @@ class LeaderboardWindowTest {
         LeaderboardWindow window = LeaderboardWindow.of(
                 LeaderboardPeriod.DAILY, Instant.parse("2026-11-26T16:00:00Z"));
 
-        assertThat(window.keySuffix()).isEqualTo("2026-11-27");
-        assertThat(window.startUtc()).isEqualTo(LocalDateTime.of(2026, 11, 26, 16, 0));
+        assertThat(window.getKeySuffix()).isEqualTo("2026-11-27");
+        assertThat(window.getStartUtc()).isEqualTo(LocalDateTime.of(2026, 11, 26, 16, 0));
     }
 
     @Test

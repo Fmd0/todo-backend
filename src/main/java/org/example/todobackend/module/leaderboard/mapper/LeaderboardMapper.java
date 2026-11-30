@@ -6,15 +6,8 @@ import org.apache.ibatis.annotations.Select;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 排行榜聚合查询；不修改任何表。
- */
 public interface LeaderboardMapper {
 
-    /**
-     * 汇总周期内所有状态会话的专注秒数，关联用户展示资料。
-     * 不筛选 status；任务专注与自由专注都计入。
-     */
     @Select("""
         SELECT fs.user_id,
                SUM(fs.accumulated_seconds) AS focus_seconds,

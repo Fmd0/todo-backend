@@ -96,13 +96,13 @@ class MallServiceTest {
 
         MallOverviewResponse response = mallService.getOverview(USER_ID);
 
-        assertThat(response.profile().points()).isEqualTo(36800);
-        assertThat(response.profile().todayEarned()).isEqualTo(1800);
-        assertThat(response.profile().weekEarned()).isEqualTo(12600);
-        assertThat(response.items()).hasSize(2);
-        assertThat(response.items().get(0).id()).isEqualTo(ITEM_ID);
-        assertThat(response.items().get(0).tag()).isEqualTo("限量");
-        assertThat(response.items().get(1).tag()).isNull();
+        assertThat(response.getProfile().getPoints()).isEqualTo(36800);
+        assertThat(response.getProfile().getTodayEarned()).isEqualTo(1800);
+        assertThat(response.getProfile().getWeekEarned()).isEqualTo(12600);
+        assertThat(response.getItems()).hasSize(2);
+        assertThat(response.getItems().get(0).getId()).isEqualTo(ITEM_ID);
+        assertThat(response.getItems().get(0).getTag()).isEqualTo("限量");
+        assertThat(response.getItems().get(1).getTag()).isNull();
         verify(userService).getCurrentUser(USER_ID);
     }
 
@@ -119,8 +119,6 @@ class MallServiceTest {
         verify(pointTransactionMapper, times(2)).sumFocusReward(
                 eq(USER_ID), startCaptor.capture(), endCaptor.capture());
 
-        // 2026-11-26 13:00 Asia/Shanghai：今日 [11-25 16:00 UTC, 11-26 16:00 UTC)
-        // 本周一 2026-11-23：周区间 [11-22 16:00 UTC, 11-29 16:00 UTC)
         assertThat(startCaptor.getAllValues()).containsExactly(
                 LocalDateTime.of(2026, 11, 25, 16, 0),
                 LocalDateTime.of(2026, 11, 22, 16, 0));
@@ -137,10 +135,10 @@ class MallServiceTest {
 
         MallOverviewResponse response = mallService.getOverview(USER_ID);
 
-        assertThat(response.profile().points()).isZero();
-        assertThat(response.profile().todayEarned()).isZero();
-        assertThat(response.profile().weekEarned()).isZero();
-        assertThat(response.items()).isEmpty();
+        assertThat(response.getProfile().getPoints()).isZero();
+        assertThat(response.getProfile().getTodayEarned()).isZero();
+        assertThat(response.getProfile().getWeekEarned()).isZero();
+        assertThat(response.getItems()).isEmpty();
     }
 
     @Test
@@ -165,15 +163,15 @@ class MallServiceTest {
 
         RedemptionResultResponse response = mallService.redeem(USER_ID, ITEM_ID);
 
-        assertThat(response.profile().points()).isEqualTo(3000);
-        assertThat(response.profile().todayEarned()).isEqualTo(1800);
-        assertThat(response.profile().weekEarned()).isEqualTo(12600);
-        assertThat(response.redemption().itemId()).isEqualTo(ITEM_ID);
-        assertThat(response.redemption().name()).isEqualTo("补签卡");
-        assertThat(response.redemption().emoji()).isEqualTo("🎟️");
-        assertThat(response.redemption().tone()).isEqualTo("peach");
-        assertThat(response.redemption().points()).isEqualTo(2000);
-        assertThat(response.redemption().redeemedAt()).isEqualTo(NOW);
+        assertThat(response.getProfile().getPoints()).isEqualTo(3000);
+        assertThat(response.getProfile().getTodayEarned()).isEqualTo(1800);
+        assertThat(response.getProfile().getWeekEarned()).isEqualTo(12600);
+        assertThat(response.getRedemption().getItemId()).isEqualTo(ITEM_ID);
+        assertThat(response.getRedemption().getName()).isEqualTo("补签卡");
+        assertThat(response.getRedemption().getEmoji()).isEqualTo("🎟️");
+        assertThat(response.getRedemption().getTone()).isEqualTo("peach");
+        assertThat(response.getRedemption().getPoints()).isEqualTo(2000);
+        assertThat(response.getRedemption().getRedeemedAt()).isEqualTo(NOW);
 
         ArgumentCaptor<RedeemedGift> giftCaptor = ArgumentCaptor.forClass(RedeemedGift.class);
         verify(redeemedGiftMapper).insert(giftCaptor.capture());
@@ -209,7 +207,7 @@ class MallServiceTest {
 
         RedemptionResultResponse response = mallService.redeem(USER_ID, ITEM_ID);
 
-        assertThat(response.profile().points()).isZero();
+        assertThat(response.getProfile().getPoints()).isZero();
     }
 
     @Test
@@ -275,10 +273,10 @@ class MallServiceTest {
         List<RedeemedGiftResponse> response = mallService.listRedemptions(USER_ID);
 
         assertThat(response).hasSize(2);
-        assertThat(response.get(0).id()).isEqualTo("gift-1");
-        assertThat(response.get(0).name()).isEqualTo("补签卡");
-        assertThat(response.get(0).points()).isEqualTo(2000);
-        assertThat(response.get(1).id()).isEqualTo("gift-2");
+        assertThat(response.get(0).getId()).isEqualTo("gift-1");
+        assertThat(response.get(0).getName()).isEqualTo("补签卡");
+        assertThat(response.get(0).getPoints()).isEqualTo(2000);
+        assertThat(response.get(1).getId()).isEqualTo("gift-2");
         verify(userService).getCurrentUser(USER_ID);
     }
 

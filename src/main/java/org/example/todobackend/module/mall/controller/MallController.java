@@ -23,9 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 积分商城用户接口。当前用户只由访问令牌确定。
- */
 @Validated
 @RestController
 @RequestMapping(path = "/api/mall", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -39,18 +36,12 @@ public class MallController {
         this.mallService = mallService;
     }
 
-    /**
-     * 当前用户积分概况与全部礼品。
-     */
     @Operation(summary = "获取商城概况", description = "礼品按 points、id 升序；不按余额过滤")
     @GetMapping("/overview")
     public MallOverviewResponse overview(@AuthenticationPrincipal JwtPrincipal principal) {
         return mallService.getOverview(userIdOf(principal));
     }
 
-    /**
-     * 兑换指定礼品，无请求体。
-     */
     @Operation(summary = "兑换礼品", description = "价格以服务端当前礼品积分为准；不提供幂等键")
     @PostMapping("/items/{itemId}/redemptions")
     @ResponseStatus(HttpStatus.CREATED)
@@ -59,9 +50,6 @@ public class MallController {
         return mallService.redeem(userIdOf(principal), itemId);
     }
 
-    /**
-     * 当前用户已兑换礼品，最新在前。
-     */
     @Operation(summary = "查看已兑换礼品")
     @GetMapping("/redemptions")
     public List<RedeemedGiftResponse> redemptions(@AuthenticationPrincipal JwtPrincipal principal) {
@@ -69,9 +57,9 @@ public class MallController {
     }
 
     private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
+        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
         }
-        return principal.userId();
+        return principal.getUserId();
     }
 }

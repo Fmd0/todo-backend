@@ -117,13 +117,13 @@
 
 | 字段 | 规则 |
 | --- | --- |
-| `title` | 去除首尾空白后 1–200 个 Unicode 码点 |
+| `title` | 去除首尾空白后 1–200 个字符 |
 | `durationMinutes` | 1–5999 的整数；拒绝字符串、小数、布尔 |
 | `timeType` | `anytime` / `morning` / `afternoon` / `evening` |
 | `date` | 合法 `YYYY-MM-DD` 日历日，按字面值存取，不做时区换算 |
-| `emoji` | 可选，1–32 个 Unicode 码点；空串视为清空 |
+| `emoji` | 可选，最多 32 个字符；空串视为清空 |
 | `iconTone` | `morning` / `afternoon` / `evening` / `anytime` / `neutral`；缺省、null、空串按 `neutral` |
-| `notes` | 可选，最多 2000 个 Unicode 码点；去除首尾空白，空串视为清空 |
+| `notes` | 可选，最多 2000 个字符；去除首尾空白，空串视为清空 |
 
 ## 4. 数据库
 
@@ -168,26 +168,25 @@
 org.example.todobackend
 ├── common
 │   ├── exception     # ErrorCode 增加 TASK_NOT_FOUND
-│   ├── jackson       # StrictIntegerDeserializer + StrictStringDeserializer
+│   ├── jackson       # 严格字符串/整数/去空白反序列化
 │   └── config        # MapperScan 增加 task.mapper
 └── module.task
     ├── constant      # TaskConstants
     ├── controller    # TaskController
     ├── convert       # TaskConverter
-    ├── dto           # TaskSaveRequest / TaskResponse
+    ├── dto           # TaskSaveRequest / TaskResponse，字段约束直接标注在请求 DTO 上
     ├── entity        # Task
     ├── mapper        # TaskMapper
-    ├── service       # TaskService + impl
-    └── validation    # TaskFieldRules
+    └── service       # TaskService + impl
 ```
 
 ## 7. 测试
 
 | 测试 | 覆盖内容 |
 | --- | --- |
-| `TaskFieldRulesTest` | 标题、时长、时间段、日期、emoji、iconTone、notes 的边界与码点规则 |
-| `TaskServiceImplTest` | 创建默认值、全量更新、清空可选字段、专注字段保持、404、用户校验、日期校验 |
-| `TaskApiWebMvcTest` | HTTP 状态码、JSON 结构、可选字段省略、401/404/422、严格整数类型 |
+| `TaskValidationTest` | 标题、时长、时间段、日期、emoji、iconTone、notes 的标准注解边界 |
+| `TaskServiceImplTest` | 创建默认值、全量更新、清空可选字段、专注字段保持、404、用户校验 |
+| `TaskApiWebMvcTest` | HTTP 状态码、JSON 结构、可选字段省略、401/404/422、注解校验、严格整数类型 |
 | `TaskApiIntegrationTest` | Testcontainers + MySQL 全链路：创建、查询、排序、隔离、更新、删除、数据库约束 |
 
 集成测试默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行；测试只使用 Testcontainers 临时数据库，不连接共享 MySQL。

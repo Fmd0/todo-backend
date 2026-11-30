@@ -6,9 +6,6 @@ import lombok.Setter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 用户连续专注天数。
- */
 @Getter
 @Setter
 public class UserFocusStreak {

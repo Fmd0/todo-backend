@@ -28,14 +28,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 专注模式全链路测试。
- *
- * <p>默认跳过；需要 Docker 时执行：
- * {@code RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=FocusApiIntegrationTest}。</p>
- *
- * <p>测试数据只写入 Testcontainers 临时 MySQL，不连接共享数据库；测试结束销毁容器。</p>
- */
 @EnabledIfEnvironmentVariable(named = "RUN_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -85,43 +77,43 @@ class FocusApiIntegrationTest {
     @Test
     void taskFocusFlowSettlesAndUpdatesTask() {
         Auth auth = register();
-        TaskFixture task = createTask(auth.token(), 30);
+        TaskFixture task = createTask(auth.getToken(), 30);
 
-        JsonNode started = start(auth.token(), Map.of(
-                "taskId", task.id(),
+        JsonNode started = start(auth.getToken(), Map.of(
+                "taskId", task.getId(),
                 "plannedSeconds", 600));
         assertThat(started.path("status").asText()).isEqualTo("running");
         assertThat(started.path("accumulatedSeconds").asInt()).isZero();
         String sessionId = started.path("id").asText();
 
         backdateSession(sessionId, 100);
-        JsonNode heartbeat = action(auth.token(), sessionId, "heartbeat");
+        JsonNode heartbeat = action(auth.getToken(), sessionId, "heartbeat");
         assertThat(heartbeat.path("status").asText()).isEqualTo("running");
         assertThat(heartbeat.path("accumulatedSeconds").asInt()).isBetween(100, 180);
         assertThat(heartbeat.path("serverTime").asText()).endsWith("Z");
 
         long focused = jdbcTemplate.queryForObject(
-                "SELECT focused_seconds FROM tasks WHERE id = ?", Long.class, task.id());
+                "SELECT focused_seconds FROM tasks WHERE id = ?", Long.class, task.getId());
         assertThat(focused).isBetween(100L, 180L);
         boolean completed = jdbcTemplate.queryForObject(
-                "SELECT completed FROM tasks WHERE id = ?", Boolean.class, task.id());
+                "SELECT completed FROM tasks WHERE id = ?", Boolean.class, task.getId());
         assertThat(completed).isFalse();
 
         backdateSession(sessionId, 5);
-        JsonNode paused = action(auth.token(), sessionId, "pause");
+        JsonNode paused = action(auth.getToken(), sessionId, "pause");
         assertThat(paused.path("status").asText()).isEqualTo("paused");
-        assertThat(pointerCount(auth.userId())).isEqualTo(1);
+        assertThat(pointerCount(auth.getUserId())).isEqualTo(1);
 
-        JsonNode resumed = action(auth.token(), sessionId, "resume");
+        JsonNode resumed = action(auth.getToken(), sessionId, "resume");
         assertThat(resumed.path("status").asText()).isEqualTo("running");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT IFNULL(pause_started_at, 'NULL') FROM focus_sessions WHERE id = ?",
                 String.class, sessionId)).isEqualTo("NULL");
 
-        JsonNode terminated = action(auth.token(), sessionId, "terminate");
+        JsonNode terminated = action(auth.getToken(), sessionId, "terminate");
         assertThat(terminated.path("status").asText()).isEqualTo("terminated");
         assertThat(terminated.path("endReason").asText()).isEqualTo("user_terminated");
-        assertThat(pointerCount(auth.userId())).isZero();
+        assertThat(pointerCount(auth.getUserId())).isZero();
         assertThat(terminated.has("userId")).isFalse();
         assertThat(terminated.has("lastResumeAt")).isFalse();
         assertThat(terminated.has("lastHeartbeatAt")).isFalse();
@@ -131,74 +123,74 @@ class FocusApiIntegrationTest {
     @Test
     void completeUsesToleranceAndTaskCompletionIsIndependent() {
         Auth auth = register();
-        TaskFixture task = createTask(auth.token(), 30);
-        JsonNode started = start(auth.token(), Map.of(
-                "taskId", task.id(),
+        TaskFixture task = createTask(auth.getToken(), 30);
+        JsonNode started = start(auth.getToken(), Map.of(
+                "taskId", task.getId(),
                 "plannedSeconds", 100));
         String sessionId = started.path("id").asText();
         backdateSession(sessionId, 98);
 
-        JsonNode completed = action(auth.token(), sessionId, "complete");
+        JsonNode completed = action(auth.getToken(), sessionId, "complete");
         assertThat(completed.path("status").asText()).isEqualTo("completed");
         assertThat(completed.path("endReason").asText()).isEqualTo("normal");
         assertThat(completed.path("taskCompleted").asBoolean()).isFalse();
-        assertThat(pointerCount(auth.userId())).isZero();
+        assertThat(pointerCount(auth.getUserId())).isZero();
         long focused = jdbcTemplate.queryForObject(
-                "SELECT focused_seconds FROM tasks WHERE id = ?", Long.class, task.id());
+                "SELECT focused_seconds FROM tasks WHERE id = ?", Long.class, task.getId());
         assertThat(focused).isBetween(98L, 100L);
         boolean taskCompleted = jdbcTemplate.queryForObject(
-                "SELECT completed FROM tasks WHERE id = ?", Boolean.class, task.id());
+                "SELECT completed FROM tasks WHERE id = ?", Boolean.class, task.getId());
         assertThat(taskCompleted).isFalse();
     }
 
     @Test
     void startCreatesNewSessionAndTerminatesOldOne() {
         Auth auth = register();
-        JsonNode first = start(auth.token(), Map.of("plannedSeconds", 60));
+        JsonNode first = start(auth.getToken(), Map.of("plannedSeconds", 60));
         String oldSessionId = first.path("id").asText();
 
-        JsonNode second = start(auth.token(), Map.of("plannedSeconds", 60));
+        JsonNode second = start(auth.getToken(), Map.of("plannedSeconds", 60));
         String newSessionId = second.path("id").asText();
 
         assertThat(newSessionId).isNotEqualTo(oldSessionId);
-        assertThat(pointerCount(auth.userId())).isEqualTo(1);
+        assertThat(pointerCount(auth.getUserId())).isEqualTo(1);
         assertThat(focusStatus(oldSessionId)).isEqualTo("terminated");
         assertThat(focusEndReason(oldSessionId)).isEqualTo("new_session");
         assertThat(focusStatus(newSessionId)).isEqualTo("running");
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT session_id FROM user_active_focus WHERE user_id = ?", String.class, auth.userId()))
+                "SELECT session_id FROM user_active_focus WHERE user_id = ?", String.class, auth.getUserId()))
                 .isEqualTo(newSessionId);
     }
 
     @Test
     void taskDeletionTerminatesSessionWithoutUpdatingTask() {
         Auth auth = register();
-        TaskFixture task = createTask(auth.token(), 30);
-        JsonNode started = start(auth.token(), Map.of(
-                "taskId", task.id(),
+        TaskFixture task = createTask(auth.getToken(), 30);
+        JsonNode started = start(auth.getToken(), Map.of(
+                "taskId", task.getId(),
                 "plannedSeconds", 60));
         String sessionId = started.path("id").asText();
 
-        assertThat(deleteTask(auth.token(), task.id()).getStatusCode().value()).isEqualTo(204);
-        JsonNode heartbeat = action(auth.token(), sessionId, "heartbeat");
+        assertThat(deleteTask(auth.getToken(), task.getId()).getStatusCode().value()).isEqualTo(204);
+        JsonNode heartbeat = action(auth.getToken(), sessionId, "heartbeat");
 
         assertThat(heartbeat.path("status").asText()).isEqualTo("terminated");
         assertThat(heartbeat.path("endReason").asText()).isEqualTo("task_deleted");
         assertThat(heartbeat.path("taskCompleted").asBoolean()).isFalse();
-        assertThat(pointerCount(auth.userId())).isZero();
+        assertThat(pointerCount(auth.getUserId())).isZero();
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tasks WHERE id = ?", Long.class, task.id())).isZero();
+                "SELECT COUNT(*) FROM tasks WHERE id = ?", Long.class, task.getId())).isZero();
     }
 
     @Test
     void otherUserCannotOperateSessionAndAutoPauseKeepsPointer() {
         Auth alice = register();
         Auth bob = register();
-        JsonNode started = start(alice.token(), Map.of("plannedSeconds", 60));
+        JsonNode started = start(alice.getToken(), Map.of("plannedSeconds", 60));
         String sessionId = started.path("id").asText();
 
         ResponseEntity<JsonNode> foreign = post(
-                "/api/focus-sessions/" + sessionId + "/heartbeat", null, bob.token());
+                "/api/focus-sessions/" + sessionId + "/heartbeat", null, bob.getToken());
         assertThat(foreign.getStatusCode().value()).isEqualTo(404);
         assertThat(foreign.getBody().path("error").path("code").asText())
                 .isEqualTo("FOCUS_SESSION_NOT_FOUND");
@@ -214,7 +206,7 @@ class FocusApiIntegrationTest {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT IFNULL(ended_at, 'NULL') FROM focus_sessions WHERE id = ?",
                 String.class, sessionId)).isEqualTo("NULL");
-        assertThat(pointerCount(alice.userId())).isEqualTo(1);
+        assertThat(pointerCount(alice.getUserId())).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM focus_sessions WHERE id = ?", Long.class, sessionId)).isEqualTo(1);
     }
@@ -222,36 +214,36 @@ class FocusApiIntegrationTest {
     @Test
     void activeQueryRestoresRunningPausedAndTaskSummary() {
         Auth auth = register();
-        TaskFixture task = createTask(auth.token(), 30);
+        TaskFixture task = createTask(auth.getToken(), 30);
 
-        JsonNode started = start(auth.token(), Map.of(
-                "taskId", task.id(),
+        JsonNode started = start(auth.getToken(), Map.of(
+                "taskId", task.getId(),
                 "plannedSeconds", 600));
         String sessionId = started.path("id").asText();
 
-        JsonNode activeRunning = getJson("/api/focus-sessions/active", auth.token());
+        JsonNode activeRunning = getJson("/api/focus-sessions/active", auth.getToken());
         assertThat(activeRunning.path("session").path("id").asText()).isEqualTo(sessionId);
         assertThat(activeRunning.path("session").path("status").asText()).isEqualTo("running");
         assertThat(activeRunning.path("session").path("taskCompleted").asBoolean()).isFalse();
-        assertThat(activeRunning.path("task").path("id").asText()).isEqualTo(task.id());
+        assertThat(activeRunning.path("task").path("id").asText()).isEqualTo(task.getId());
         assertThat(activeRunning.path("task").path("title").asText()).isEqualTo("专注测试任务");
         assertThat(activeRunning.path("task").path("durationMinutes").asInt()).isEqualTo(30);
         assertThat(activeRunning.path("task").path("focusedSeconds").asLong()).isZero();
         assertThat(activeRunning.path("task").path("completed").asBoolean()).isFalse();
 
-        action(auth.token(), sessionId, "pause");
-        JsonNode activePaused = getJson("/api/focus-sessions/active", auth.token());
+        action(auth.getToken(), sessionId, "pause");
+        JsonNode activePaused = getJson("/api/focus-sessions/active", auth.getToken());
         assertThat(activePaused.path("session").path("status").asText()).isEqualTo("paused");
-        assertThat(activePaused.path("session").path("taskId").asText()).isEqualTo(task.id());
-        assertThat(activePaused.path("task").path("id").asText()).isEqualTo(task.id());
+        assertThat(activePaused.path("session").path("taskId").asText()).isEqualTo(task.getId());
+        assertThat(activePaused.path("task").path("id").asText()).isEqualTo(task.getId());
 
-        action(auth.token(), sessionId, "terminate");
-        JsonNode empty = getJson("/api/focus-sessions/active", auth.token());
+        action(auth.getToken(), sessionId, "terminate");
+        JsonNode empty = getJson("/api/focus-sessions/active", auth.getToken());
         assertThat(empty.path("session").isNull()).isTrue();
         assertThat(empty.path("task").isNull()).isTrue();
 
-        JsonNode free = start(auth.token(), Map.of("plannedSeconds", 60));
-        JsonNode activeFree = getJson("/api/focus-sessions/active", auth.token());
+        JsonNode free = start(auth.getToken(), Map.of("plannedSeconds", 60));
+        JsonNode activeFree = getJson("/api/focus-sessions/active", auth.getToken());
         assertThat(activeFree.path("session").path("id").asText()).isEqualTo(free.path("id").asText());
         assertThat(activeFree.path("session").path("taskId").isNull()).isTrue();
         assertThat(activeFree.path("task").isNull()).isTrue();
@@ -349,9 +341,36 @@ class FocusApiIntegrationTest {
         return "http://127.0.0.1:" + port;
     }
 
-    private record Auth(String token, String userId) {
+    private static class Auth {
+
+        private final String token;
+
+        private final String userId;
+
+        private Auth(String token, String userId) {
+            this.token = token;
+            this.userId = userId;
+        }
+
+        private String getToken() {
+            return token;
+        }
+
+        private String getUserId() {
+            return userId;
+        }
     }
 
-    private record TaskFixture(String id) {
+    private static class TaskFixture {
+
+        private final String id;
+
+        private TaskFixture(String id) {
+            this.id = id;
+        }
+
+        private String getId() {
+            return id;
+        }
     }
 }

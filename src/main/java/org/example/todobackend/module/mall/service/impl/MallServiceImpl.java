@@ -1,6 +1,8 @@
 package org.example.todobackend.module.mall.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
@@ -38,12 +40,6 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 积分商城业务实现。
- *
- * <p>积分以流水为唯一事实来源；兑换在同一事务内锁定用户行、校验余额、写快照和扣减流水。
- * 今日/本周获得按 Asia/Shanghai 自然日/自然周统计，只计入正向 focus_reward。</p>
- */
 @Slf4j
 @Service
 public class MallServiceImpl implements MallService {
@@ -190,20 +186,17 @@ public class MallServiceImpl implements MallService {
         Long sum = pointTransactionMapper.sumPoints(userId);
         long points = sum == null ? 0L : sum;
         if (points < 0) {
-            // 出现负余额属于数据错误，不能继续展示或参与兑换。
+            // 负余额说明流水数据异常，不能继续展示或参与兑换。
             throw internalError();
         }
         return points;
     }
 
     private long focusRewardSum(String userId, TimeRange range) {
-        Long sum = pointTransactionMapper.sumFocusReward(userId, range.start(), range.end());
+        Long sum = pointTransactionMapper.sumFocusReward(userId, range.getStart(), range.getEnd());
         return sum == null ? 0L : sum;
     }
 
-    /**
-     * 上海自然日 [今天 00:00, 明天 00:00)，转换为 UTC 时间列比较。
-     */
     private TimeRange todayRange() {
         LocalDate today = shanghaiNow().toLocalDate();
         Instant start = today.atStartOfDay(MallConstants.MALL_ZONE).toInstant();
@@ -211,9 +204,6 @@ public class MallServiceImpl implements MallService {
         return new TimeRange(toUtc(start), toUtc(end));
     }
 
-    /**
-     * 上海自然周 [本周一 00:00, 下周一 00:00)，转换为 UTC 时间列比较。
-     */
     private TimeRange weekRange() {
         LocalDate today = shanghaiNow().toLocalDate();
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -253,5 +243,12 @@ public class MallServiceImpl implements MallService {
         return new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
     }
 
-    private record TimeRange(LocalDateTime start, LocalDateTime end) {}
+    @Getter
+    @AllArgsConstructor
+    private static class TimeRange {
+
+        private final LocalDateTime start;
+
+        private final LocalDateTime end;
+    }
 }

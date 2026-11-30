@@ -6,12 +6,6 @@ import org.example.todobackend.module.leaderboard.service.LeaderboardRefreshServ
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/**
- * 日榜、周榜独立定时触发器。
- *
- * <p>两个任务分别在专属单线程 TaskScheduler 中直接执行刷新，固定延迟保证同一实例上一轮结束后才进入下一轮；
- * ShedLock 保证多实例部署时同一榜单同一时刻只有一个实例刷新。刷新失败被捕获，不影响另一个榜单。</p>
- */
 @Slf4j
 @Component
 public class LeaderboardRefreshScheduler {

@@ -23,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -101,15 +102,26 @@ class TaskApiWebMvcTest {
     }
 
     @Test
-    void listMissingDateReturns422() throws Exception {
-        when(taskService.listByDate(USER_ID, null)).thenThrow(new BusinessException(
-                ErrorCode.VALIDATION_ERROR, "请选择任务日期", Map.of("date", "请选择任务日期")));
-
+    void listMissingDateReturns422BeforeService() throws Exception {
         mockMvc.perform(get("/api/tasks")
                         .header(HttpHeaders.AUTHORIZATION, bearerToken()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.error.fields.date").value("请选择任务日期"));
+
+        verify(taskService, never()).listByDate(any(), any());
+    }
+
+    @Test
+    void listInvalidDateReturns422BeforeService() throws Exception {
+        mockMvc.perform(get("/api/tasks")
+                        .param("date", "2026/11/25")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.fields.date").value("任务日期格式不正确"));
+
+        verify(taskService, never()).listByDate(any(), any());
     }
 
     @Test
@@ -149,13 +161,13 @@ class TaskApiWebMvcTest {
         ArgumentCaptor<TaskSaveRequest> requestCaptor = ArgumentCaptor.forClass(TaskSaveRequest.class);
         verify(taskService).create(eq(USER_ID), requestCaptor.capture());
         TaskSaveRequest request = requestCaptor.getValue();
-        assertThat(request.title()).isEqualTo("写周报");
-        assertThat(request.durationMinutes()).isEqualTo(30);
-        assertThat(request.timeType()).isEqualTo("afternoon");
-        assertThat(request.date()).isEqualTo("2026-11-25");
-        assertThat(request.emoji()).isEqualTo("📝");
-        assertThat(request.iconTone()).isEqualTo("afternoon");
-        assertThat(request.notes()).isEqualTo("先整理数据");
+        assertThat(request.getTitle()).isEqualTo("写周报");
+        assertThat(request.getDurationMinutes()).isEqualTo(30);
+        assertThat(request.getTimeType()).isEqualTo("afternoon");
+        assertThat(request.getDate()).isEqualTo("2026-11-25");
+        assertThat(request.getEmoji()).isEqualTo("📝");
+        assertThat(request.getIconTone()).isEqualTo("afternoon");
+        assertThat(request.getNotes()).isEqualTo("先整理数据");
     }
 
     @Test
@@ -200,6 +212,65 @@ class TaskApiWebMvcTest {
     }
 
     @Test
+    void createBlankTitleReturns422BeforeService() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"   ","durationMinutes":30,"timeType":"afternoon","date":"2026-11-25"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.fields.title").value("任务标题不能为空"));
+
+        verify(taskService, never()).create(any(), any());
+    }
+
+    @Test
+    void createOutOfRangeDurationReturns422BeforeService() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"写周报","durationMinutes":6000,"timeType":"afternoon","date":"2026-11-25"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.fields.durationMinutes")
+                        .value("专注时长必须在 1 到 5999 分钟之间"));
+
+        verify(taskService, never()).create(any(), any());
+    }
+
+    @Test
+    void createInvalidDateReturns422BeforeService() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"写周报","durationMinutes":30,"timeType":"afternoon","date":"2026/11/25"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.fields.date").value("任务日期格式不正确"));
+
+        verify(taskService, never()).create(any(), any());
+    }
+
+    @Test
+    void calendarInvalidDateMapsTo422() throws Exception {
+        when(taskService.create(eq(USER_ID), any()))
+                .thenThrow(new DateTimeParseException("bad date", "2026-02-30", 0));
+
+        mockMvc.perform(post("/api/tasks")
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"写周报","durationMinutes":30,"timeType":"afternoon","date":"2026-02-30"}
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.fields.date").value("任务日期格式不正确"));
+    }
+
+    @Test
     void updateReturns200AndAcceptsOmittedOptionals() throws Exception {
         when(taskService.update(eq(USER_ID), eq(TASK_ID), any())).thenReturn(taskResponse(false, true, 600));
 
@@ -217,9 +288,9 @@ class TaskApiWebMvcTest {
 
         ArgumentCaptor<TaskSaveRequest> requestCaptor = ArgumentCaptor.forClass(TaskSaveRequest.class);
         verify(taskService).update(eq(USER_ID), eq(TASK_ID), requestCaptor.capture());
-        assertThat(requestCaptor.getValue().emoji()).isNull();
-        assertThat(requestCaptor.getValue().iconTone()).isNull();
-        assertThat(requestCaptor.getValue().notes()).isNull();
+        assertThat(requestCaptor.getValue().getEmoji()).isNull();
+        assertThat(requestCaptor.getValue().getIconTone()).isNull();
+        assertThat(requestCaptor.getValue().getNotes()).isNull();
     }
 
     @Test

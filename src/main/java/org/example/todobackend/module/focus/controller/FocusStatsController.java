@@ -15,9 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 个人专注统计接口。
- */
 @RestController
 @RequestMapping(path = "/api/users/me", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "个人专注", description = "近一周专注统计与连续专注天数")
@@ -43,9 +40,9 @@ public class FocusStatsController {
     }
 
     private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
+        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
         }
-        return principal.userId();
+        return principal.getUserId();
     }
 }

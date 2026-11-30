@@ -86,17 +86,17 @@ class LeaderboardServiceImplTest {
 
         LeaderboardResponse response = service.get(USER_ID, "daily");
 
-        assertThat(response.period()).isEqualTo("daily");
-        assertThat(response.periodLabel()).isEqualTo("11月27日 星期五");
-        assertThat(response.participantCount()).isEqualTo(12);
-        assertThat(response.entries()).hasSize(3);
-        assertThat(response.entries().get(0))
+        assertThat(response.getPeriod()).isEqualTo("daily");
+        assertThat(response.getPeriodLabel()).isEqualTo("11月27日 星期五");
+        assertThat(response.getParticipantCount()).isEqualTo(12);
+        assertThat(response.getEntries()).hasSize(3);
+        assertThat(response.getEntries().get(0))
                 .isEqualTo(new LeaderboardEntry("u1", 1, "甲", "fox", 300, 5, false));
-        assertThat(response.entries().get(1))
+        assertThat(response.getEntries().get(1))
                 .isEqualTo(new LeaderboardEntry("u2", 2, "乙", "cat", 200, 3, false));
-        assertThat(response.currentUserEntry())
+        assertThat(response.getCurrentUserEntry())
                 .isEqualTo(new LeaderboardEntry(USER_ID, 12, "我", "octopus", 60, 1, true));
-        assertThat(response.currentUserPreviousEntry())
+        assertThat(response.getCurrentUserPreviousEntry())
                 .isEqualTo(new LeaderboardEntry("u5", 11, "前一名", "penguin", 80, 1, false));
         verify(zSet, never()).add(anyString(), anyString(), org.mockito.ArgumentMatchers.anyDouble());
         verify(hash, never()).put(anyString(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -127,11 +127,11 @@ class LeaderboardServiceImplTest {
 
         LeaderboardResponse response = service.get(USER_ID, "daily");
 
-        assertThat(response.entries()).hasSize(3);
-        assertThat(response.entries().get(1).isCurrentUser()).isTrue();
-        assertThat(response.currentUserEntry().rank()).isEqualTo(2);
-        assertThat(response.currentUserPreviousEntry().rank()).isEqualTo(1);
-        assertThat(response.currentUserPreviousEntry().userId()).isEqualTo("u1");
+        assertThat(response.getEntries()).hasSize(3);
+        assertThat(response.getEntries().get(1).isCurrentUser()).isTrue();
+        assertThat(response.getCurrentUserEntry().getRank()).isEqualTo(2);
+        assertThat(response.getCurrentUserPreviousEntry().getRank()).isEqualTo(1);
+        assertThat(response.getCurrentUserPreviousEntry().getUserId()).isEqualTo("u1");
     }
 
     @Test
@@ -141,10 +141,10 @@ class LeaderboardServiceImplTest {
 
         LeaderboardResponse response = service.get(USER_ID, "daily");
 
-        assertThat(response.entries()).isEmpty();
-        assertThat(response.participantCount()).isZero();
-        assertThat(response.currentUserEntry()).isNull();
-        assertThat(response.currentUserPreviousEntry()).isNull();
+        assertThat(response.getEntries()).isEmpty();
+        assertThat(response.getParticipantCount()).isZero();
+        assertThat(response.getCurrentUserEntry()).isNull();
+        assertThat(response.getCurrentUserPreviousEntry()).isNull();
         verify(zSet, never()).reverseRangeWithScores(anyString(), org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
         verify(zSet, never()).add(anyString(), anyString(), org.mockito.ArgumentMatchers.anyDouble());
     }
@@ -162,10 +162,10 @@ class LeaderboardServiceImplTest {
 
         LeaderboardResponse response = service.get(USER_ID, "daily");
 
-        assertThat(response.entries()).hasSize(1);
-        assertThat(response.entries().get(0).userId()).isEqualTo("u1");
-        assertThat(response.currentUserEntry()).isNull();
-        assertThat(response.participantCount()).isEqualTo(2);
+        assertThat(response.getEntries()).hasSize(1);
+        assertThat(response.getEntries().get(0).getUserId()).isEqualTo("u1");
+        assertThat(response.getCurrentUserEntry()).isNull();
+        assertThat(response.getParticipantCount()).isEqualTo(2);
     }
 
     @Test
@@ -195,9 +195,9 @@ class LeaderboardServiceImplTest {
 
         LeaderboardResponse response = service.get(USER_ID, "weekly");
 
-        assertThat(response.period()).isEqualTo("weekly");
-        assertThat(response.periodLabel()).isEqualTo("11月23日 - 11月29日");
-        assertThat(response.entries()).isEmpty();
+        assertThat(response.getPeriod()).isEqualTo("weekly");
+        assertThat(response.getPeriodLabel()).isEqualTo("11月23日 - 11月29日");
+        assertThat(response.getEntries()).isEmpty();
     }
 
     private ZSetOperations.TypedTuple<String> tuple(String userId, double score) {

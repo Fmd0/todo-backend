@@ -1,6 +1,8 @@
 package org.example.todobackend.module.focus.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
@@ -31,14 +33,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * 专注模式业务实现。
- *
- * <p>锁顺序固定为：用户行 → 会话行 → 任务行 → 活跃指针行。
- * 结算只使用服务端时间；任务更新通过 TaskService 在同一事务内完成。</p>
- */
 @Slf4j
 @Service
+// 全局锁顺序：用户行 -> 会话行 -> 任务行 -> 活跃指针行。
 public class FocusServiceImpl implements FocusService {
 
     private static final String UNAUTHORIZED_MESSAGE = "登录已失效，请重新登录";
@@ -84,33 +81,33 @@ public class FocusServiceImpl implements FocusService {
             processOldSession(userId, pointer, now);
         }
 
-        if (values.taskId() != null) {
-            // 只读校验新任务，避免在持有旧会话任务锁的事务里再锁另一个任务。
-            FocusTaskInfo taskInfo = taskService.findFocusTask(userId, values.taskId()).orElseThrow(
+        if (values.getTaskId() != null) {
+            // 只读校验新任务，避免持有旧任务锁时再锁另一个任务。
+            FocusTaskInfo taskInfo = taskService.findFocusTask(userId, values.getTaskId()).orElseThrow(
                 FocusSessionUtils::taskNotFound);
-            if (taskInfo.completed()) {
+            if (taskInfo.isCompleted()) {
                 throw taskAlreadyCompleted();
             }
-            long remaining = (long) taskInfo.durationMinutes() * 60L - taskInfo.focusedSeconds();
+            long remaining = (long) taskInfo.getDurationMinutes() * 60L - taskInfo.getFocusedSeconds();
             if (remaining <= 0) {
                 throw taskAlreadyCompleted();
             }
-            if (values.plannedSeconds() > remaining) {
+            if (values.getPlannedSeconds() > remaining) {
                 throw validation("plannedSeconds", "计划时长不能超过任务剩余时长");
             }
         }
 
         if (pointer != null) {
-            // 旧指针在旧会话/任务之后、插入新指针之前删除；删除始终带旧 session_id 条件。
+            // 删除始终带旧 session_id，避免旧会话误删新指针。
             userActiveFocusMapper.deleteByUserAndSession(userId, pointer.getSessionId());
         }
 
         FocusSession session = new FocusSession();
         session.setId(UUID.randomUUID().toString());
         session.setUserId(userId);
-        session.setTaskId(values.taskId());
+        session.setTaskId(values.getTaskId());
         session.setStatus(FocusSession.STATUS_RUNNING);
-        session.setPlannedSeconds(values.plannedSeconds());
+        session.setPlannedSeconds(values.getPlannedSeconds());
         session.setAccumulatedSeconds(0);
         session.setStartedAt(now);
         session.setLastResumeAt(now);
@@ -130,7 +127,8 @@ public class FocusServiceImpl implements FocusService {
             throw new BusinessException(ErrorCode.FOCUS_SESSION_CONFLICT, ErrorCode.FOCUS_SESSION_CONFLICT.message());
         }
 
-        log.info("focus session started, userId={}, sessionId={}, taskId={}", userId, session.getId(), values.taskId());
+        log.info("focus session started, userId={}, sessionId={}, taskId={}", userId, session.getId(),
+                 values.getTaskId());
         return response(session, false, now);
     }
 
@@ -152,7 +150,7 @@ public class FocusServiceImpl implements FocusService {
         if (session.getTaskId() != null) {
             task = taskService.findFocusTaskSummary(userId, session.getTaskId()).orElse(null);
         }
-        boolean taskCompleted = task != null && task.completed();
+        boolean taskCompleted = task != null && task.isCompleted();
         return new ActiveFocusResponse(response(session, taskCompleted, now), task);
     }
 
@@ -391,7 +389,7 @@ public class FocusServiceImpl implements FocusService {
     }
 
     private StartValues validateStart(FocusStartRequest request) {
-        String taskId = request == null ? null : request.taskId();
+        String taskId = request == null ? null : request.getTaskId();
         if (taskId != null) {
             if (taskId.isBlank()) {
                 throw validation("taskId", "任务 ID 不合法");
@@ -406,7 +404,7 @@ public class FocusServiceImpl implements FocusService {
             }
         }
 
-        Integer plannedInput = request == null ? null : request.plannedSeconds();
+        Integer plannedInput = request == null ? null : request.getPlannedSeconds();
         if (plannedInput == null) {
             throw validation("plannedSeconds", "请输入计划时长");
         }
@@ -452,8 +450,9 @@ public class FocusServiceImpl implements FocusService {
         if (session.getTaskId() == null) {
             return false;
         }
-        return taskService.findFocusTask(session.getUserId(), session.getTaskId()).map(FocusTaskInfo::completed).orElse(
-            false);
+        return taskService.findFocusTask(session.getUserId(), session.getTaskId())
+            .map(FocusTaskInfo::isCompleted)
+            .orElse(false);
     }
 
     private void persistAndDeletePointer(FocusSession session) {
@@ -493,5 +492,12 @@ public class FocusServiceImpl implements FocusService {
         userService.getCurrentUser(userId);
     }
 
-    private record StartValues(String taskId, int plannedSeconds) {}
+    @Getter
+    @AllArgsConstructor
+    private static class StartValues {
+
+        private final String taskId;
+
+        private final int plannedSeconds;
+    }
 }

@@ -9,9 +9,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * 用户当前活跃专注会话指针；一个用户最多一行。
- */
 @Getter
 @Setter
 @TableName("user_active_focus")

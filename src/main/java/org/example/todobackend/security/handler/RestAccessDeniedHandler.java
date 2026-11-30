@@ -12,9 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * 已认证但无权限时返回统一的 403 JSON。本期没有角色模型，作为框架兜底保留。
- */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
 

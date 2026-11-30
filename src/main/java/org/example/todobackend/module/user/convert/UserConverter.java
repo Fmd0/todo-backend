@@ -10,15 +10,9 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-/**
- * 用户实体与响应 DTO 的转换器。
- */
 @Mapper(componentModel = "spring")
 public interface UserConverter {
 
-    /**
-     * 实体转用户响应对象；时间按 UTC 解释，保证接口输出带 {@code Z}。
-     */
     @Mapping(target = "createdAt", source = "createdAt", qualifiedByName = "localDateTimeToInstant")
     @Mapping(target = "updatedAt", source = "updatedAt", qualifiedByName = "localDateTimeToInstant")
     UserResponse toResponse(User user);

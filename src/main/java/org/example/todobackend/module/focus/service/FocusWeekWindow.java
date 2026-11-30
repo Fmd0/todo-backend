@@ -1,5 +1,8 @@
 package org.example.todobackend.module.focus.service;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -9,14 +12,23 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 
-/**
- * 个人周统计窗口；上海自然周，数据库边界为 UTC。
- */
-public record FocusWeekWindow(LocalDate weekStart, LocalDate weekEnd, LocalDateTime currentStartUtc,
-                              LocalDateTime currentEndUtc, LocalDateTime previousStartUtc,
-                              LocalDateTime previousEndUtc) {
+@Getter
+@AllArgsConstructor
+public class FocusWeekWindow {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+
+    private final LocalDate weekStart;
+
+    private final LocalDate weekEnd;
+
+    private final LocalDateTime currentStartUtc;
+
+    private final LocalDateTime currentEndUtc;
+
+    private final LocalDateTime previousStartUtc;
+
+    private final LocalDateTime previousEndUtc;
 
     public static FocusWeekWindow of(Instant now) {
         LocalDate today = now.atZone(ZONE).toLocalDate();

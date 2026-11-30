@@ -1,5 +1,8 @@
 package org.example.todobackend.module.leaderboard.service;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,11 +15,9 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
 
-/**
- * 排行榜周期窗口。周期以 Asia/Shanghai 计算，数据库边界转换为 UTC。
- */
-public record LeaderboardWindow(LeaderboardPeriod period, LocalDateTime startUtc, LocalDateTime endUtc,
-                                String keySuffix, String periodLabel, Duration ttl) {
+@Getter
+@AllArgsConstructor
+public class LeaderboardWindow {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
@@ -24,6 +25,18 @@ public record LeaderboardWindow(LeaderboardPeriod period, LocalDateTime startUtc
                                                                                    Locale.SIMPLIFIED_CHINESE);
 
     private static final DateTimeFormatter MONTH_DAY = DateTimeFormatter.ofPattern("M月d日", Locale.SIMPLIFIED_CHINESE);
+
+    private final LeaderboardPeriod period;
+
+    private final LocalDateTime startUtc;
+
+    private final LocalDateTime endUtc;
+
+    private final String keySuffix;
+
+    private final String periodLabel;
+
+    private final Duration ttl;
 
     public static LeaderboardWindow of(LeaderboardPeriod period, Instant now) {
         ZonedDateTime shanghaiNow = now.atZone(ZONE);

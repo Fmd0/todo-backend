@@ -3,6 +3,7 @@ package org.example.todobackend.module.focus.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
@@ -22,9 +23,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 专注模式接口。当前用户只由访问令牌确定。
- */
 @Validated
 @RestController
 @RequestMapping(path = "/api/focus-sessions", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -42,7 +40,7 @@ public class FocusController {
     @PostMapping("/start")
     @ResponseStatus(HttpStatus.CREATED)
     public FocusSessionResponse start(@AuthenticationPrincipal JwtPrincipal principal,
-                                      @RequestBody(required = false) FocusStartRequest request) {
+                                      @Valid @RequestBody(required = false) FocusStartRequest request) {
         return focusService.start(userIdOf(principal), request);
     }
 
@@ -86,9 +84,9 @@ public class FocusController {
     }
 
     private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
+        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
         }
-        return principal.userId();
+        return principal.getUserId();
     }
 }

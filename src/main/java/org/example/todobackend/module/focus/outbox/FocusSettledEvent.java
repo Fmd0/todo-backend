@@ -1,12 +1,33 @@
 package org.example.todobackend.module.focus.outbox;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 
-/**
- * 发送到 Kafka 的专注结算事件。
- */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record FocusSettledEvent(int schemaVersion, String eventId, String sessionId, String userId, String taskId,
-                                int deltaSeconds, int accumulatedSeconds, String cause, Instant settledAt) {}
+public class FocusSettledEvent {
+
+    private int schemaVersion;
+
+    private String eventId;
+
+    private String sessionId;
+
+    private String userId;
+
+    private String taskId;
+
+    private int deltaSeconds;
+
+    private int accumulatedSeconds;
+
+    private String cause;
+
+    private Instant settledAt;
+}

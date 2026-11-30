@@ -2,9 +2,12 @@ package org.example.todobackend.module.task.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.common.exception.BusinessException;
 import org.example.todobackend.common.exception.ErrorCode;
+import org.example.todobackend.module.task.constant.TaskConstants;
 import org.example.todobackend.module.task.convert.TaskConverter;
 import org.example.todobackend.module.task.dto.FocusTaskInfo;
 import org.example.todobackend.module.task.dto.FocusTaskSummary;
@@ -13,7 +16,6 @@ import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
 import org.example.todobackend.module.task.mapper.TaskMapper;
 import org.example.todobackend.module.task.service.TaskService;
-import org.example.todobackend.module.task.validation.TaskFieldRules;
 import org.example.todobackend.module.user.service.UserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,12 +32,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * 任务模块业务实现。
- *
- * <p>每个操作都先从令牌对应的用户 ID 校验用户仍存在，再按 userId 过滤任务；
- * 跨用户访问统一按任务不存在处理，避免泄露存在性。</p>
- */
 @Slf4j
 @Service
 public class TaskServiceImpl implements TaskService {
@@ -65,10 +61,7 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(readOnly = true)
     public List<TaskResponse> listByDate(String userId, String date) {
         requireUser(userId);
-        Map<String, String> errors = new LinkedHashMap<>();
-        LocalDate taskDate = TaskFieldRules.date(date, errors);
-        throwIfErrors(errors);
-
+        LocalDate taskDate = LocalDate.parse(date);
         List<Task> tasks = taskMapper.selectList(Wrappers.<Task>lambdaQuery().eq(Task::getUserId, userId).eq(
             Task::getTaskDate, taskDate).orderByAsc(Task::getCreatedAt).orderByAsc(Task::getId));
         return tasks.stream().map(taskConverter::toResponse).toList();
@@ -78,19 +71,19 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(rollbackFor = Exception.class)
     public TaskResponse create(String userId, TaskSaveRequest request) {
         requireUser(userId);
-        TaskValues values = validate(request);
+        TaskValues values = toValues(request);
         LocalDateTime now = now();
 
         Task task = new Task();
         task.setId(UUID.randomUUID().toString());
         task.setUserId(userId);
-        task.setTitle(values.title());
-        task.setDurationMinutes(values.durationMinutes());
-        task.setTimeType(values.timeType());
-        task.setTaskDate(values.date());
-        task.setEmoji(values.emoji());
-        task.setIconTone(values.iconTone());
-        task.setNotes(values.notes());
+        task.setTitle(values.getTitle());
+        task.setDurationMinutes(values.getDurationMinutes());
+        task.setTimeType(values.getTimeType());
+        task.setTaskDate(values.getDate());
+        task.setEmoji(values.getEmoji());
+        task.setIconTone(values.getIconTone());
+        task.setNotes(values.getNotes());
         task.setCompleted(false);
         task.setFocusedSeconds(0L);
         task.setCreatedAt(now);
@@ -114,28 +107,32 @@ public class TaskServiceImpl implements TaskService {
             throw taskNotFound();
         }
 
-        TaskValues values = validate(request);
+        TaskValues values = toValues(request);
         LocalDateTime updatedAt = nextUpdatedAt(task.getUpdatedAt());
-        LambdaUpdateWrapper<Task> updateWrapper = Wrappers.<Task>lambdaUpdate().eq(Task::getId, taskId).eq(
-            Task::getUserId, userId).set(Task::getTitle, values.title()).set(Task::getDurationMinutes,
-                                                                             values.durationMinutes()).set(
-            Task::getTimeType, values.timeType()).set(Task::getTaskDate, values.date()).set(Task::getEmoji,
-                                                                                            values.emoji()).set(
-            Task::getIconTone, values.iconTone()).set(Task::getNotes, values.notes()).set(Task::getUpdatedAt,
-                                                                                          updatedAt);
+        LambdaUpdateWrapper<Task> updateWrapper = Wrappers.<Task>lambdaUpdate()
+            .eq(Task::getId, taskId)
+            .eq(Task::getUserId, userId)
+            .set(Task::getTitle, values.getTitle())
+            .set(Task::getDurationMinutes, values.getDurationMinutes())
+            .set(Task::getTimeType, values.getTimeType())
+            .set(Task::getTaskDate, values.getDate())
+            .set(Task::getEmoji, values.getEmoji())
+            .set(Task::getIconTone, values.getIconTone())
+            .set(Task::getNotes, values.getNotes())
+            .set(Task::getUpdatedAt, updatedAt);
 
         int updatedRows = taskMapper.update(null, updateWrapper);
         if (updatedRows == 0) {
             throw taskNotFound();
         }
 
-        task.setTitle(values.title());
-        task.setDurationMinutes(values.durationMinutes());
-        task.setTimeType(values.timeType());
-        task.setTaskDate(values.date());
-        task.setEmoji(values.emoji());
-        task.setIconTone(values.iconTone());
-        task.setNotes(values.notes());
+        task.setTitle(values.getTitle());
+        task.setDurationMinutes(values.getDurationMinutes());
+        task.setTimeType(values.getTimeType());
+        task.setTaskDate(values.getDate());
+        task.setEmoji(values.getEmoji());
+        task.setIconTone(values.getIconTone());
+        task.setNotes(values.getNotes());
         task.setUpdatedAt(updatedAt);
 
         log.info("task updated, userId={}, taskId={}", userId, taskId);
@@ -157,6 +154,7 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public Optional<FocusTaskInfo> settleFocus(String userId, String taskId, long deltaSeconds, LocalDateTime now) {
+        // 必须在已锁定会话的事务中调用；delta=0 时只锁定并读取任务快照。
         if (deltaSeconds < 0) {
             throw new IllegalArgumentException("deltaSeconds must not be negative");
         }
@@ -222,26 +220,23 @@ public class TaskServiceImpl implements TaskService {
         return taskMapper.selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
     }
 
-    private TaskValues validate(TaskSaveRequest request) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        String title = TaskFieldRules.title(request == null ? null : request.title(), errors);
-        Integer durationMinutes = TaskFieldRules.durationMinutes(request == null ? null : request.durationMinutes(),
-                                                                 errors);
-        String timeType = TaskFieldRules.timeType(request == null ? null : request.timeType(), errors);
-        LocalDate date = TaskFieldRules.date(request == null ? null : request.date(), errors);
-        String emoji = TaskFieldRules.emoji(request == null ? null : request.emoji(), errors);
-        String iconTone = TaskFieldRules.iconTone(request == null ? null : request.iconTone(), errors);
-        String notes = TaskFieldRules.notes(request == null ? null : request.notes(), errors);
-        throwIfErrors(errors);
-
-        return new TaskValues(title, durationMinutes, timeType, date, emoji, iconTone, notes);
-    }
-
-    private void throwIfErrors(Map<String, String> errors) {
-        if (!errors.isEmpty()) {
-            String message = errors.values().iterator().next();
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, message, errors);
+    private TaskValues toValues(TaskSaveRequest request) {
+        if (request == null) {
+            Map<String, String> fields = new LinkedHashMap<>();
+            fields.put("title", "任务标题不能为空");
+            fields.put("durationMinutes", "请输入专注时长");
+            fields.put("timeType", "请选择任务时间段");
+            fields.put("date", "请选择任务日期");
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "任务标题不能为空", fields);
         }
+        String title = request.getTitle() == null ? null : request.getTitle().strip();
+        String emoji = request.getEmoji() == null || request.getEmoji().isEmpty() ? null : request.getEmoji();
+        String iconTone =
+            request.getIconTone() == null || request.getIconTone().isEmpty() ? TaskConstants.DEFAULT_ICON_TONE
+                : request.getIconTone();
+        String notes = request.getNotes() == null || request.getNotes().isBlank() ? null : request.getNotes().strip();
+        return new TaskValues(title, request.getDurationMinutes(), request.getTimeType(),
+                              LocalDate.parse(request.getDate()), emoji, iconTone, notes);
     }
 
     private BusinessException taskNotFound() {
@@ -252,9 +247,6 @@ public class TaskServiceImpl implements TaskService {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
     }
 
-    /**
-     * 每次成功 PUT 都必须刷新 updatedAt；同一毫秒内连续更新也要保证前进。
-     */
     private LocalDateTime nextUpdatedAt(LocalDateTime current) {
         LocalDateTime candidate = now();
         if (!candidate.isAfter(current)) {
@@ -263,6 +255,22 @@ public class TaskServiceImpl implements TaskService {
         return candidate;
     }
 
-    private record TaskValues(String title, int durationMinutes, String timeType, LocalDate date, String emoji,
-                              String iconTone, String notes) {}
+    @Getter
+    @AllArgsConstructor
+    private static class TaskValues {
+
+        private final String title;
+
+        private final int durationMinutes;
+
+        private final String timeType;
+
+        private final LocalDate date;
+
+        private final String emoji;
+
+        private final String iconTone;
+
+        private final String notes;
+    }
 }

@@ -11,15 +11,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-/**
- * 任务实体与响应 DTO 的转换器。
- */
 @Mapper(componentModel = "spring")
 public interface TaskConverter {
 
-    /**
-     * 实体转任务响应；日期保持字面值，时间按 UTC 解释。
-     */
     @Mapping(target = "date", source = "taskDate", qualifiedByName = "localDateToString")
     @Mapping(target = "createdAt", source = "createdAt", qualifiedByName = "localDateTimeToInstant")
     @Mapping(target = "updatedAt", source = "updatedAt", qualifiedByName = "localDateTimeToInstant")

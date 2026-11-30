@@ -9,12 +9,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/**
- * 定时任务基础设施：开启调度并启用 ShedLock 分布式互斥。
- *
- * <p>锁存放在 Redis，键格式为 {@code shedlock:<environment>:<lockName>}。ShedLock 只保证同名任务
- * 在多实例间同一时刻只执行一次；任务内部的业务 Redis 锁、数据库条件更新仍负责幂等与并发保护。</p>
- */
 @Configuration
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "PT10M")

@@ -7,14 +7,8 @@ import org.example.todobackend.module.mall.entity.PointTransaction;
 
 import java.time.LocalDateTime;
 
-/**
- * 积分流水 Mapper。只提供追加写入与汇总读取。
- */
 public interface PointTransactionMapper extends BaseMapper<PointTransaction> {
 
-    /**
-     * 当前用户全部流水汇总，即积分余额。
-     */
     @Select("""
         SELECT CAST(COALESCE(SUM(amount), 0) AS SIGNED)
         FROM point_transactions
@@ -22,9 +16,6 @@ public interface PointTransactionMapper extends BaseMapper<PointTransaction> {
         """)
     Long sumPoints(@Param("userId") String userId);
 
-    /**
-     * 指定 UTC 时间区间内正向 focus_reward 流水之和。
-     */
     @Select("""
         SELECT CAST(COALESCE(SUM(amount), 0) AS SIGNED)
         FROM point_transactions

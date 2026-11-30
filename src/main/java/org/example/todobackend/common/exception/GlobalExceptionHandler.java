@@ -19,22 +19,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * 全局异常处理器：把异常转换成接口文档约定的统一错误结构。
- */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final String MALFORMED_MESSAGE = "请求格式不正确";
 
-    /**
-     * 业务异常。
-     */
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException exception) {
         ErrorCode errorCode = exception.getErrorCode();
@@ -46,9 +41,6 @@ public class GlobalExceptionHandler {
         return build(errorCode, exception.getMessage(), exception.getFields());
     }
 
-    /**
-     * Bean Validation 校验失败。
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleMethodArgumentNotValid(MethodArgumentNotValidException exception) {
         Map<String, String> fields = new LinkedHashMap<>();
@@ -59,23 +51,15 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.VALIDATION_ERROR, message, fields);
     }
 
-    /**
-     * 方法参数约束校验失败。
-     */
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException exception) {
         Map<String, String> fields = new LinkedHashMap<>();
         exception.getConstraintViolations().forEach(
-            violation -> fields.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+            violation -> fields.putIfAbsent(leafField(violation.getPropertyPath().toString()), violation.getMessage()));
         String message = fields.values().stream().findFirst().orElse(ErrorCode.VALIDATION_ERROR.message());
         return build(ErrorCode.VALIDATION_ERROR, message, fields);
     }
 
-    /**
-     * 请求体不是合法 JSON 或字段类型不匹配。
-     *
-     * <p>语法错误返回 400；字段类型错误按字段级校验失败返回 422，避免把 JSON 解析细节暴露给前端。</p>
-     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException exception) {
         Throwable cause = exception.getMostSpecificCause();
@@ -95,33 +79,29 @@ public class GlobalExceptionHandler {
         return build(ErrorCode.MALFORMED_REQUEST, MALFORMED_MESSAGE, Map.of());
     }
 
-    /**
-     * Content-Type 不是接口支持的 JSON。
-     */
+    @ExceptionHandler(DateTimeParseException.class)
+    public ResponseEntity<ErrorResponse> handleDateTimeParse(DateTimeParseException exception) {
+        String message = "任务日期格式不正确";
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("date", message);
+        return build(ErrorCode.VALIDATION_ERROR, message, fields);
+    }
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(HttpMediaTypeNotSupportedException exception) {
         return build(ErrorCode.MALFORMED_REQUEST, MALFORMED_MESSAGE, Map.of());
     }
 
-    /**
-     * 路径不存在。
-     */
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ErrorResponse> handleNotFound(Exception exception) {
         return build(ErrorCode.NOT_FOUND, ErrorCode.NOT_FOUND.message(), Map.of());
     }
 
-    /**
-     * HTTP 方法不支持。
-     */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException exception) {
         return build(ErrorCode.METHOD_NOT_ALLOWED, ErrorCode.METHOD_NOT_ALLOWED.message(), Map.of());
     }
 
-    /**
-     * 未预期异常，必须记录 traceId 与堆栈，但不能输出请求体、密码或令牌。
-     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpectedException(Exception exception) {
         String traceId = MDC.get(TraceIdFilter.TRACE_ID_MDC_KEY);
@@ -133,6 +113,11 @@ public class GlobalExceptionHandler {
         ErrorResponse response = fields == null || fields.isEmpty() ? ErrorResponse.of(errorCode, message)
             : ErrorResponse.of(errorCode, message, fields);
         return ResponseEntity.status(errorCode.status()).contentType(MediaType.APPLICATION_JSON).body(response);
+    }
+
+    private String leafField(String path) {
+        int index = path.lastIndexOf('.');
+        return index < 0 ? path : path.substring(index + 1);
     }
 
     private String firstFieldName(MismatchedInputException exception) {

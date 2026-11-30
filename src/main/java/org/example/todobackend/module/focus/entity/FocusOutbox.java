@@ -9,9 +9,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * 专注奖励事件 outbox 行。
- */
 @Getter
 @Setter
 @TableName("focus_outbox")

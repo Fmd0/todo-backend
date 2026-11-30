@@ -18,9 +18,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 专注 outbox 发布器。使用专属单线程 TaskScheduler 和 ShedLock 保证多实例同一时刻只有一个发布在跑。
- */
 @Slf4j
 @Component
 @ConditionalOnProperty(prefix = "app.focus.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)

@@ -14,14 +14,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.Optional;
 
-/**
- * 访问令牌签发与校验。
- *
- * <p>令牌使用 HS256 签名，{@code sub} 为用户 ID，有效期默认 7 天。服务端不保存会话，
- * 因此同一用户多次登录签发的历史令牌在过期前都有效，本期不做撤销。</p>
- *
- * <p>令牌内容不写入日志；解析失败、过期、签名不匹配统一返回 {@link Optional#empty()}。</p>
- */
 @Component
 public class JwtTokenProvider {
 
@@ -51,12 +43,6 @@ public class JwtTokenProvider {
         this.clock = clock;
     }
 
-    /**
-     * 为用户签发新的访问令牌。
-     *
-     * @param userId 用户 ID，不能为空
-     * @return 紧凑格式的签名令牌
-     */
     public String issueToken(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("userId must not be blank");
@@ -66,12 +52,6 @@ public class JwtTokenProvider {
             signingKey, Jwts.SIG.HS256).compact();
     }
 
-    /**
-     * 校验令牌并解析用户标识。
-     *
-     * @param token 客户端回传的访问令牌
-     * @return 合法且未过期时返回 principal，否则返回空
-     */
     public Optional<JwtPrincipal> parse(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
@@ -92,9 +72,6 @@ public class JwtTokenProvider {
         }
     }
 
-    /**
-     * 当前配置的令牌有效期，供文档与测试读取。
-     */
     public Duration ttl() {
         return ttl;
     }

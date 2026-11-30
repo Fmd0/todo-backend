@@ -27,9 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 排行榜查询实现；所有数据来自 Redis，读请求不访问 users 表。
- */
 @Slf4j
 @Service
 public class LeaderboardServiceImpl implements LeaderboardService {
@@ -100,8 +97,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         LeaderboardEntry previous = previousUserId == null ? null : entry(previousUserId, currentRank - 1,
                                                                           zSet.score(zsetKey, previousUserId),
                                                                           metadata.get(previousUserId), false);
-        return new LeaderboardResponse(window.period().value(), window.periodLabel(), Math.toIntExact(total), entries,
-                                       current, previous);
+        return new LeaderboardResponse(window.getPeriod().value(), window.getPeriodLabel(), Math.toIntExact(total),
+                                       entries, current, previous);
     }
 
     private List<LeaderboardEntry> buildEntries(List<ZSetOperations.TypedTuple<String>> top, String currentUserId,
@@ -139,8 +136,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             }
             try {
                 LeaderboardMetadata parsed = objectMapper.readValue(json, LeaderboardMetadata.class);
-                if (parsed != null && StringUtils.hasText(parsed.nickname()) && StringUtils.hasText(
-                    parsed.avatarId())) {
+                if (parsed != null && StringUtils.hasText(parsed.getNickname()) && StringUtils.hasText(
+                    parsed.getAvatarId())) {
                     metadata.put(uniqueIds.get(i), parsed);
                 }
             } catch (JsonProcessingException exception) {
@@ -156,11 +153,11 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             return null;
         }
         long seconds = score == null ? 0L : score.longValue();
-        return new LeaderboardEntry(userId, rank, metadata.nickname(), metadata.avatarId(), seconds,
+        return new LeaderboardEntry(userId, rank, metadata.getNickname(), metadata.getAvatarId(), seconds,
                                     seconds / SECONDS_PER_MINUTE, currentUser);
     }
 
     private LeaderboardResponse empty(LeaderboardWindow window) {
-        return new LeaderboardResponse(window.period().value(), window.periodLabel(), 0, List.of(), null, null);
+        return new LeaderboardResponse(window.getPeriod().value(), window.getPeriodLabel(), 0, List.of(), null, null);
     }
 }

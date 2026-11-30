@@ -9,9 +9,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * 专注会话实体。终态会话保留用于历史与审计。
- */
 @Getter
 @Setter
 @TableName("focus_sessions")

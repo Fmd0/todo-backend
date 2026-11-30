@@ -9,9 +9,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * 礼品目录实体。由管理员直接维护，用户接口只读。
- */
 @Getter
 @Setter
 @TableName("mall_items")

@@ -2,6 +2,8 @@ package org.example.todobackend.module.leaderboard.service.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.example.todobackend.module.leaderboard.dto.LeaderboardMetadata;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardAggregate;
@@ -19,11 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 排行榜刷新实现：数据库聚合 → 临时 ZSet/Hash → Lua 原子替换正式 key。
- *
- * <p>多实例互斥由调度入口的 ShedLock 负责；刷新失败不会替换旧缓存。</p>
- */
 @Slf4j
 @Service
 public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService {
@@ -67,20 +64,20 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
             List<CachedUser> users = loadUsers(window);
             if (users.isEmpty()) {
                 clear(window);
-                log.info("leaderboard refreshed empty, period={}, window={}", period.value(), window.keySuffix());
+                log.info("leaderboard refreshed empty, period={}, window={}", period.value(), window.getKeySuffix());
                 return;
             }
             replace(window, users);
-            log.info("leaderboard refreshed, period={}, window={}, participants={}", period.value(), window.keySuffix(),
-                     users.size());
+            log.info("leaderboard refreshed, period={}, window={}, participants={}", period.value(),
+                     window.getKeySuffix(), users.size());
         } catch (Exception exception) {
-            log.error("leaderboard refresh failed, period={}, window={}", period.value(), window.keySuffix(),
+            log.error("leaderboard refresh failed, period={}, window={}", period.value(), window.getKeySuffix(),
                       exception);
         }
     }
 
     private List<CachedUser> loadUsers(LeaderboardWindow window) {
-        List<LeaderboardAggregate> rows = leaderboardMapper.aggregate(window.startUtc(), window.endUtc());
+        List<LeaderboardAggregate> rows = leaderboardMapper.aggregate(window.getStartUtc(), window.getEndUtc());
         List<CachedUser> users = new ArrayList<>();
         for (LeaderboardAggregate row : rows) {
             if (!StringUtils.hasText(row.getNickname()) || !StringUtils.hasText(row.getAvatarId())) {
@@ -104,11 +101,11 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
         String tempMeta = window.metaKey() + ":tmp:" + token;
         try {
             for (CachedUser user : users) {
-                redisTemplate.opsForZSet().add(tempZset, user.userId(), user.focusSeconds());
-                redisTemplate.opsForHash().put(tempMeta, user.userId(), user.metadata());
+                redisTemplate.opsForZSet().add(tempZset, user.getUserId(), user.getFocusSeconds());
+                redisTemplate.opsForHash().put(tempMeta, user.getUserId(), user.getMetadata());
             }
-            Boolean zsetTtlSet = redisTemplate.expire(tempZset, window.ttl());
-            Boolean metaTtlSet = redisTemplate.expire(tempMeta, window.ttl());
+            Boolean zsetTtlSet = redisTemplate.expire(tempZset, window.getTtl());
+            Boolean metaTtlSet = redisTemplate.expire(tempMeta, window.getTtl());
             if (!Boolean.TRUE.equals(zsetTtlSet) || !Boolean.TRUE.equals(metaTtlSet)) {
                 throw new IllegalStateException("leaderboard temporary keys TTL not set");
             }
@@ -126,5 +123,14 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
         redisTemplate.execute(CLEAR_SCRIPT, List.of(window.zsetKey(), window.metaKey()));
     }
 
-    private record CachedUser(String userId, long focusSeconds, String metadata) {}
+    @Getter
+    @AllArgsConstructor
+    private static class CachedUser {
+
+        private final String userId;
+
+        private final long focusSeconds;
+
+        private final String metadata;
+    }
 }

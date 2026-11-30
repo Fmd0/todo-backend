@@ -6,9 +6,6 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.example.todobackend.module.focus.entity.UserFocusStreak;
 
-/**
- * 连续专注天数 Mapper。
- */
 public interface UserFocusStreakMapper {
 
     @Select("""

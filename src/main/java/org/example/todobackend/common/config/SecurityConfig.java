@@ -27,9 +27,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * 安全配置：无状态会话、Bearer 令牌认证、公开注册/登录接口。
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -55,9 +52,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * 认证过滤器只挂在 Spring Security 过滤器链上，禁止 Boot 再把它注册为普通 Servlet Filter。
-     */
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
         JwtAuthenticationFilter jwtAuthenticationFilter) {

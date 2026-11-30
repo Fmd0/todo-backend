@@ -17,14 +17,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * 从 {@code Authorization: Bearer <accessToken>} 解析当前用户。
- *
- * <p>令牌缺失或无效时不在这里直接拒绝请求，而是保持匿名，由 Spring Security 的
- * {@link org.example.todobackend.security.handler.RestAuthenticationEntryPoint} 对受保护接口返回 401。
- * 这样注册、登录等公开接口即使携带了过期令牌也能继续使用。</p>
- */
 @Component
+// 只挂到 Security 过滤器链，避免 Boot 再注册为普通 Servlet Filter。
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";

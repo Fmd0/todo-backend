@@ -6,9 +6,6 @@ import org.apache.ibatis.annotations.Select;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 个人专注统计查询；所有状态会话都计入，按 started_at 归属日期。
- */
 public interface FocusStatsMapper {
 
     @Select("""

@@ -94,15 +94,15 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.start(USER_ID, new FocusStartRequest(null, 600));
 
-        assertThat(response.status()).isEqualTo("running");
-        assertThat(response.taskId()).isNull();
-        assertThat(response.plannedSeconds()).isEqualTo(600);
-        assertThat(response.accumulatedSeconds()).isZero();
-        assertThat(response.taskCompleted()).isFalse();
-        assertThat(response.startedAt()).isEqualTo(NOW);
-        assertThat(response.endedAt()).isNull();
-        assertThat(response.endReason()).isNull();
-        assertThat(response.serverTime()).isEqualTo(NOW);
+        assertThat(response.getStatus()).isEqualTo("running");
+        assertThat(response.getTaskId()).isNull();
+        assertThat(response.getPlannedSeconds()).isEqualTo(600);
+        assertThat(response.getAccumulatedSeconds()).isZero();
+        assertThat(response.isTaskCompleted()).isFalse();
+        assertThat(response.getStartedAt()).isEqualTo(NOW);
+        assertThat(response.getEndedAt()).isNull();
+        assertThat(response.getEndReason()).isNull();
+        assertThat(response.getServerTime()).isEqualTo(NOW);
 
         ArgumentCaptor<FocusSession> sessionCaptor = ArgumentCaptor.forClass(FocusSession.class);
         verify(focusSessionMapper).insert(sessionCaptor.capture());
@@ -132,9 +132,9 @@ class FocusServiceTest {
         FocusSessionResponse response = focusService.start(
                 USER_ID, new FocusStartRequest(TASK_ID, 1800));
 
-        assertThat(response.status()).isEqualTo("running");
-        assertThat(response.taskId()).isEqualTo(TASK_ID);
-        assertThat(response.taskCompleted()).isFalse();
+        assertThat(response.getStatus()).isEqualTo("running");
+        assertThat(response.getTaskId()).isEqualTo(TASK_ID);
+        assertThat(response.isTaskCompleted()).isFalse();
         verify(taskService).findFocusTask(USER_ID, TASK_ID);
     }
 
@@ -203,7 +203,7 @@ class FocusServiceTest {
         assertThat(old.getEndReason()).isEqualTo("new_session");
         assertThat(old.getAccumulatedSeconds()).isEqualTo(600);
         assertThat(old.getEndedAt()).isEqualTo(NOW_LOCAL);
-        assertThat(response.status()).isEqualTo("running");
+        assertThat(response.getStatus()).isEqualTo("running");
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, OLD_SESSION_ID);
     }
 
@@ -276,9 +276,9 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("running");
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
-        assertThat(response.serverTime()).isEqualTo(NOW);
+        assertThat(response.getStatus()).isEqualTo("running");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
+        assertThat(response.getServerTime()).isEqualTo(NOW);
         assertThat(session.getLastResumeAt()).isEqualTo(NOW_LOCAL.minusSeconds(600).plusSeconds(600));
         verify(focusSessionMapper).update(isNull(), any());
     }
@@ -309,10 +309,10 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("completed");
-        assertThat(response.endReason()).isEqualTo("normal");
-        assertThat(response.endedAt()).isEqualTo(NOW);
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
+        assertThat(response.getStatus()).isEqualTo("completed");
+        assertThat(response.getEndReason()).isEqualTo("normal");
+        assertThat(response.getEndedAt()).isEqualTo(NOW);
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
     }
 
@@ -324,8 +324,8 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("paused");
-        assertThat(response.accumulatedSeconds()).isEqualTo(300);
+        assertThat(response.getStatus()).isEqualTo("paused");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(300);
         verify(focusSessionMapper, never()).update(any(), any());
     }
 
@@ -337,8 +337,8 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("completed");
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
+        assertThat(response.getStatus()).isEqualTo("completed");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
     }
 
@@ -352,10 +352,10 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("terminated");
-        assertThat(response.endReason()).isEqualTo("task_deleted");
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
-        assertThat(response.taskCompleted()).isFalse();
+        assertThat(response.getStatus()).isEqualTo("terminated");
+        assertThat(response.getEndReason()).isEqualTo("task_deleted");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
+        assertThat(response.isTaskCompleted()).isFalse();
     }
 
     @Test
@@ -366,8 +366,8 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.pause(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("paused");
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
+        assertThat(response.getStatus()).isEqualTo("paused");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
         assertThat(session.getPauseStartedAt()).isEqualTo(NOW_LOCAL);
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
     }
@@ -380,8 +380,8 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.resume(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("running");
-        assertThat(response.accumulatedSeconds()).isEqualTo(300);
+        assertThat(response.getStatus()).isEqualTo("running");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(300);
         assertThat(session.getLastResumeAt()).isEqualTo(NOW_LOCAL);
         assertThat(session.getPauseStartedAt()).isNull();
     }
@@ -394,9 +394,9 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.terminate(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("terminated");
-        assertThat(response.endReason()).isEqualTo("user_terminated");
-        assertThat(response.accumulatedSeconds()).isEqualTo(600);
+        assertThat(response.getStatus()).isEqualTo("terminated");
+        assertThat(response.getEndReason()).isEqualTo("user_terminated");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
     }
 
@@ -422,9 +422,9 @@ class FocusServiceTest {
 
         FocusSessionResponse response = focusService.complete(USER_ID, SESSION_ID);
 
-        assertThat(response.status()).isEqualTo("completed");
-        assertThat(response.endReason()).isEqualTo("normal");
-        assertThat(response.accumulatedSeconds()).isEqualTo(98);
+        assertThat(response.getStatus()).isEqualTo("completed");
+        assertThat(response.getEndReason()).isEqualTo("normal");
+        assertThat(response.getAccumulatedSeconds()).isEqualTo(98);
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
     }
 
@@ -445,8 +445,8 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNull();
-        assertThat(response.task()).isNull();
+        assertThat(response.getSession()).isNull();
+        assertThat(response.getTask()).isNull();
         verify(focusSessionMapper, never()).selectById(any());
         verify(focusSessionMapper, never()).update(any(), any());
     }
@@ -460,13 +460,13 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNotNull();
-        assertThat(response.session().id()).isEqualTo(SESSION_ID);
-        assertThat(response.session().status()).isEqualTo("running");
-        assertThat(response.session().accumulatedSeconds()).isEqualTo(100);
-        assertThat(response.session().taskCompleted()).isFalse();
-        assertThat(response.session().serverTime()).isEqualTo(NOW);
-        assertThat(response.task()).isNull();
+        assertThat(response.getSession()).isNotNull();
+        assertThat(response.getSession().getId()).isEqualTo(SESSION_ID);
+        assertThat(response.getSession().getStatus()).isEqualTo("running");
+        assertThat(response.getSession().getAccumulatedSeconds()).isEqualTo(100);
+        assertThat(response.getSession().isTaskCompleted()).isFalse();
+        assertThat(response.getSession().getServerTime()).isEqualTo(NOW);
+        assertThat(response.getTask()).isNull();
         verify(focusSessionMapper, never()).update(any(), any());
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
     }
@@ -483,10 +483,10 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNotNull();
-        assertThat(response.session().status()).isEqualTo("paused");
-        assertThat(response.session().taskCompleted()).isTrue();
-        assertThat(response.task()).isEqualTo(summary);
+        assertThat(response.getSession()).isNotNull();
+        assertThat(response.getSession().getStatus()).isEqualTo("paused");
+        assertThat(response.getSession().isTaskCompleted()).isTrue();
+        assertThat(response.getTask()).isEqualTo(summary);
         verify(taskService).findFocusTaskSummary(USER_ID, TASK_ID);
         verify(focusSessionMapper, never()).update(any(), any());
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
@@ -502,9 +502,9 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNotNull();
-        assertThat(response.session().taskCompleted()).isFalse();
-        assertThat(response.task()).isNull();
+        assertThat(response.getSession()).isNotNull();
+        assertThat(response.getSession().isTaskCompleted()).isFalse();
+        assertThat(response.getTask()).isNull();
         verify(focusSessionMapper, never()).update(any(), any());
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
     }
@@ -518,8 +518,8 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNull();
-        assertThat(response.task()).isNull();
+        assertThat(response.getSession()).isNull();
+        assertThat(response.getTask()).isNull();
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
         verify(focusSessionMapper, never()).update(any(), any());
     }
@@ -534,8 +534,8 @@ class FocusServiceTest {
 
         ActiveFocusResponse response = focusService.getActive(USER_ID);
 
-        assertThat(response.session()).isNull();
-        assertThat(response.task()).isNull();
+        assertThat(response.getSession()).isNull();
+        assertThat(response.getTask()).isNull();
         verify(userActiveFocusMapper, never()).deleteByUserAndSession(any(), any());
         verify(focusSessionMapper, never()).update(any(), any());
     }

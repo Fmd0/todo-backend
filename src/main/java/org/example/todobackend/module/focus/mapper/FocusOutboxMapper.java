@@ -10,9 +10,6 @@ import org.example.todobackend.module.focus.entity.FocusOutbox;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 专注奖励 outbox Mapper。
- */
 public interface FocusOutboxMapper extends BaseMapper<FocusOutbox> {
 
     @Select("""

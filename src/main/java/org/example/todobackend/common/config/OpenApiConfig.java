@@ -8,11 +8,6 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * 用户模块 OpenAPI 文档配置。
- *
- * <p>Swagger UI 路径为 {@code /swagger-ui.html}，OpenAPI JSON 路径为 {@code /v3/api-docs}。</p>
- */
 @Configuration
 public class OpenApiConfig {
 

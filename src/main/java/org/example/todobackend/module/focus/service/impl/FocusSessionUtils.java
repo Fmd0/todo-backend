@@ -14,9 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * 专注会话的纯状态/时间/响应辅助函数。
- */
 final class FocusSessionUtils {
 
     private static final String SESSION_NOT_FOUND_MESSAGE = "专注会话不存在";
@@ -42,7 +39,7 @@ final class FocusSessionUtils {
     }
 
     static boolean taskCompleted(Optional<FocusTaskInfo> taskInfo) {
-        return taskInfo.map(FocusTaskInfo::completed).orElse(false);
+        return taskInfo.map(FocusTaskInfo::isCompleted).orElse(false);
     }
 
     static long calculateDelta(FocusSession session, LocalDateTime now) {

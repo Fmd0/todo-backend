@@ -90,13 +90,13 @@ class UserServiceImplTest {
         assertThat(inserted.getCreatedAt()).isEqualTo(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
         assertThat(inserted.getUpdatedAt()).isEqualTo(inserted.getCreatedAt());
 
-        assertThat(response.accessToken()).isEqualTo("access-token");
-        assertThat(response.user().id()).isEqualTo(inserted.getId());
-        assertThat(response.user().username()).isEqualTo("demo");
-        assertThat(response.user().nickname()).isEqualTo("小章鱼");
-        assertThat(response.user().avatarId()).isEqualTo("octopus");
-        assertThat(response.user().createdAt()).isEqualTo(NOW);
-        assertThat(response.user().updatedAt()).isEqualTo(NOW);
+        assertThat(response.getAccessToken()).isEqualTo("access-token");
+        assertThat(response.getUser().getId()).isEqualTo(inserted.getId());
+        assertThat(response.getUser().getUsername()).isEqualTo("demo");
+        assertThat(response.getUser().getNickname()).isEqualTo("小章鱼");
+        assertThat(response.getUser().getAvatarId()).isEqualTo("octopus");
+        assertThat(response.getUser().getCreatedAt()).isEqualTo(NOW);
+        assertThat(response.getUser().getUpdatedAt()).isEqualTo(NOW);
     }
 
     @Test
@@ -139,26 +139,15 @@ class UserServiceImplTest {
     }
 
     @Test
-    void registerValidatesUsernameAndPasswordRules() {
-        assertThatThrownBy(() -> userService.register(new RegisterRequest("a", "123456")))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("username", "用户名至少需要 2 个字符"));
-
-        assertThatThrownBy(() -> userService.register(new RegisterRequest("demo", "12345")))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("password", "密码至少需要 6 位"));
-    }
-
-    @Test
     void loginReturnsNewTokenWithoutUpdatingUser() {
         when(userMapper.selectOne(any())).thenReturn(existingUser());
         when(passwordHasher.matches("123456", "hashed-password")).thenReturn(true);
 
         AuthResponse response = userService.login(new LoginRequest(" demo ", "123456"));
 
-        assertThat(response.accessToken()).isEqualTo("access-token");
-        assertThat(response.user().id()).isEqualTo(USER_ID);
-        assertThat(response.user().updatedAt()).isEqualTo(NOW);
+        assertThat(response.getAccessToken()).isEqualTo("access-token");
+        assertThat(response.getUser().getId()).isEqualTo(USER_ID);
+        assertThat(response.getUser().getUpdatedAt()).isEqualTo(NOW);
         verify(userMapper, never()).update(any(), any());
         verify(userMapper, never()).insert(any(User.class));
     }
@@ -179,21 +168,6 @@ class UserServiceImplTest {
         assertThat(wrongPassword.getErrorCode()).isEqualTo(unknownUser.getErrorCode());
         assertThat(wrongPassword.getMessage()).isEqualTo(unknownUser.getMessage());
         assertThat(unknownUser.getMessage()).isEqualTo("用户名或密码错误");
-    }
-
-    @Test
-    void loginOnlyChecksNonEmptyFields() {
-        assertThatThrownBy(() -> userService.login(new LoginRequest("   ", "123456")))
-                .isInstanceOfSatisfying(BusinessException.class, exception -> {
-                    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
-                    assertThat(exception.getFields()).containsEntry("username", "请输入用户名");
-                });
-
-        assertThatThrownBy(() -> userService.login(new LoginRequest("demo", "")))
-                .isInstanceOfSatisfying(BusinessException.class, exception -> {
-                    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR);
-                    assertThat(exception.getFields()).containsEntry("password", "请输入密码");
-                });
     }
 
     @Test
@@ -224,10 +198,10 @@ class UserServiceImplTest {
 
         UserResponse response = userService.getCurrentUser(USER_ID);
 
-        assertThat(response.id()).isEqualTo(USER_ID);
-        assertThat(response.username()).isEqualTo("demo");
-        assertThat(response.nickname()).isEqualTo("小章鱼");
-        assertThat(response.avatarId()).isEqualTo("octopus");
+        assertThat(response.getId()).isEqualTo(USER_ID);
+        assertThat(response.getUsername()).isEqualTo("demo");
+        assertThat(response.getNickname()).isEqualTo("小章鱼");
+        assertThat(response.getAvatarId()).isEqualTo("octopus");
         verify(userMapper, never()).update(any(), any());
     }
 
@@ -277,10 +251,10 @@ class UserServiceImplTest {
 
         UserResponse response = userService.updateCurrentUser(USER_ID, request);
 
-        assertThat(response.nickname()).isEqualTo("新昵称");
-        assertThat(response.avatarId()).isEqualTo("octopus");
-        assertThat(response.updatedAt()).isAfter(NOW);
-        assertThat(response.createdAt()).isEqualTo(NOW);
+        assertThat(response.getNickname()).isEqualTo("新昵称");
+        assertThat(response.getAvatarId()).isEqualTo("octopus");
+        assertThat(response.getUpdatedAt()).isAfter(NOW);
+        assertThat(response.getCreatedAt()).isEqualTo(NOW);
         verify(userMapper).update(isNull(), any());
     }
 
@@ -293,9 +267,9 @@ class UserServiceImplTest {
 
         UserResponse response = userService.updateCurrentUser(USER_ID, request);
 
-        assertThat(response.nickname()).isEqualTo("小章鱼");
-        assertThat(response.avatarId()).isEqualTo("fox");
-        assertThat(response.updatedAt()).isAfter(NOW);
+        assertThat(response.getNickname()).isEqualTo("小章鱼");
+        assertThat(response.getAvatarId()).isEqualTo("fox");
+        assertThat(response.getUpdatedAt()).isAfter(NOW);
     }
 
     @Test
@@ -308,9 +282,9 @@ class UserServiceImplTest {
 
         UserResponse response = userService.updateCurrentUser(USER_ID, request);
 
-        assertThat(response.nickname()).isEqualTo("章鱼哥");
-        assertThat(response.avatarId()).isEqualTo("whale");
-        assertThat(response.updatedAt()).isAfter(NOW);
+        assertThat(response.getNickname()).isEqualTo("章鱼哥");
+        assertThat(response.getAvatarId()).isEqualTo("whale");
+        assertThat(response.getUpdatedAt()).isAfter(NOW);
     }
 
     @Test
@@ -322,8 +296,8 @@ class UserServiceImplTest {
 
         UserResponse response = userService.updateCurrentUser(USER_ID, request);
 
-        assertThat(response.nickname()).isEqualTo("小章鱼");
-        assertThat(response.updatedAt()).isEqualTo(NOW);
+        assertThat(response.getNickname()).isEqualTo("小章鱼");
+        assertThat(response.getUpdatedAt()).isEqualTo(NOW);
         verify(userMapper, never()).update(any(), any());
     }
 
@@ -361,60 +335,6 @@ class UserServiceImplTest {
     }
 
     @Test
-    void updateRejectsInvalidNickname() {
-        when(userMapper.selectById(USER_ID)).thenReturn(existingUser());
-
-        UpdateProfileRequest nullNickname = new UpdateProfileRequest();
-        nullNickname.setNickname(null);
-        assertThatThrownBy(() -> userService.updateCurrentUser(USER_ID, nullNickname))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("nickname", "昵称不能为空"));
-
-        UpdateProfileRequest longNickname = new UpdateProfileRequest();
-        longNickname.setNickname("a".repeat(17));
-        assertThatThrownBy(() -> userService.updateCurrentUser(USER_ID, longNickname))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("nickname", "昵称最多 16 个字符"));
-
-        UpdateProfileRequest controlNickname = new UpdateProfileRequest();
-        controlNickname.setNickname("小\u0000章鱼");
-        assertThatThrownBy(() -> userService.updateCurrentUser(USER_ID, controlNickname))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("nickname", "昵称不能包含控制字符"));
-    }
-
-    @Test
-    void updateRejectsUnknownAvatar() {
-        when(userMapper.selectById(USER_ID)).thenReturn(existingUser());
-        UpdateProfileRequest request = new UpdateProfileRequest();
-        request.setAvatarId("dragon");
-
-        assertThatThrownBy(() -> userService.updateCurrentUser(USER_ID, request))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getFields()).containsEntry("avatarId", "头像不存在"));
-
-        verify(userMapper, never()).update(any(), any());
-    }
-
-    @Test
-    void updateReportsBothInvalidFieldsWithoutWriting() {
-        when(userMapper.selectById(USER_ID)).thenReturn(existingUser());
-        UpdateProfileRequest request = new UpdateProfileRequest();
-        request.setNickname("a".repeat(17));
-        request.setAvatarId("dragon");
-
-        assertThatThrownBy(() -> userService.updateCurrentUser(USER_ID, request))
-                .isInstanceOfSatisfying(BusinessException.class, exception -> {
-                    assertThat(exception.getMessage()).isEqualTo("昵称最多 16 个字符");
-                    assertThat(exception.getFields())
-                            .containsEntry("nickname", "昵称最多 16 个字符")
-                            .containsEntry("avatarId", "头像不存在");
-                });
-
-        verify(userMapper, never()).update(any(), any());
-    }
-
-    @Test
     void updateRejectsMissingUser() {
         when(userMapper.selectById(USER_ID)).thenReturn(null);
         UpdateProfileRequest request = new UpdateProfileRequest();
@@ -434,7 +354,7 @@ class UserServiceImplTest {
 
         UserResponse response = userService.updateCurrentUser(USER_ID, request);
 
-        assertThat(response.updatedAt()).isEqualTo(NOW.plusMillis(1));
+        assertThat(response.getUpdatedAt()).isEqualTo(NOW.plusMillis(1));
     }
 
     private User existingUser() {

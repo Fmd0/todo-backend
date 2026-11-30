@@ -6,9 +6,6 @@ import lombok.Setter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 用户每日专注汇总。
- */
 @Getter
 @Setter
 public class UserFocusDaily {

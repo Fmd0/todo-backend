@@ -62,17 +62,17 @@ class FocusStatsServiceImplTest {
 
         WeeklyFocusStatsResponse response = service.getWeekly(USER_ID);
 
-        assertThat(response.weekStart()).isEqualTo(LocalDate.of(2026, 11, 23));
-        assertThat(response.weekEnd()).isEqualTo(LocalDate.of(2026, 11, 29));
-        assertThat(response.totalSeconds()).isEqualTo(5100);
-        assertThat(response.totalMinutes()).isEqualTo(85);
-        assertThat(response.previousWeekTotalSeconds()).isEqualTo(10450);
-        assertThat(response.days()).hasSize(7);
-        assertThat(response.days().get(0).date()).isEqualTo(LocalDate.of(2026, 11, 23));
-        assertThat(response.days().get(0).focusSeconds()).isEqualTo(1800);
-        assertThat(response.days().get(0).focusMinutes()).isEqualTo(30);
-        assertThat(response.days().get(2).focusSeconds()).isZero();
-        assertThat(response.days().get(6).date()).isEqualTo(LocalDate.of(2026, 11, 29));
+        assertThat(response.getWeekStart()).isEqualTo(LocalDate.of(2026, 11, 23));
+        assertThat(response.getWeekEnd()).isEqualTo(LocalDate.of(2026, 11, 29));
+        assertThat(response.getTotalSeconds()).isEqualTo(5100);
+        assertThat(response.getTotalMinutes()).isEqualTo(85);
+        assertThat(response.getPreviousWeekTotalSeconds()).isEqualTo(10450);
+        assertThat(response.getDays()).hasSize(7);
+        assertThat(response.getDays().get(0).getDate()).isEqualTo(LocalDate.of(2026, 11, 23));
+        assertThat(response.getDays().get(0).getFocusSeconds()).isEqualTo(1800);
+        assertThat(response.getDays().get(0).getFocusMinutes()).isEqualTo(30);
+        assertThat(response.getDays().get(2).getFocusSeconds()).isZero();
+        assertThat(response.getDays().get(6).getDate()).isEqualTo(LocalDate.of(2026, 11, 29));
     }
 
     @Test
@@ -82,9 +82,9 @@ class FocusStatsServiceImplTest {
 
         WeeklyFocusStatsResponse response = service.getWeekly(USER_ID);
 
-        assertThat(response.totalSeconds()).isZero();
-        assertThat(response.previousWeekTotalSeconds()).isZero();
-        assertThat(response.days()).hasSize(7).allMatch(day -> day.focusSeconds() == 0);
+        assertThat(response.getTotalSeconds()).isZero();
+        assertThat(response.getPreviousWeekTotalSeconds()).isZero();
+        assertThat(response.getDays()).hasSize(7).allMatch(day -> day.getFocusSeconds() == 0);
     }
 
     @Test
@@ -100,11 +100,11 @@ class FocusStatsServiceImplTest {
 
         FocusStreakResponse response = service.getStreak(USER_ID);
 
-        assertThat(response.currentStreakDays()).isEqualTo(12);
-        assertThat(response.lastQualifiedDate()).isEqualTo(LocalDate.of(2026, 11, 27));
-        assertThat(response.todayFocusSeconds()).isEqualTo(300);
-        assertThat(response.todayQualified()).isTrue();
-        assertThat(response.todayTargetSeconds()).isEqualTo(120);
+        assertThat(response.getCurrentStreakDays()).isEqualTo(12);
+        assertThat(response.getLastQualifiedDate()).isEqualTo(LocalDate.of(2026, 11, 27));
+        assertThat(response.getTodayFocusSeconds()).isEqualTo(300);
+        assertThat(response.isTodayQualified()).isTrue();
+        assertThat(response.getTodayTargetSeconds()).isEqualTo(120);
     }
 
     @Test
@@ -114,14 +114,14 @@ class FocusStatsServiceImplTest {
         yesterday.setLastQualifiedDate(LocalDate.of(2026, 11, 26));
         when(streakMapper.selectByUserId(USER_ID)).thenReturn(yesterday);
 
-        assertThat(service.getStreak(USER_ID).currentStreakDays()).isEqualTo(8);
+        assertThat(service.getStreak(USER_ID).getCurrentStreakDays()).isEqualTo(8);
 
         UserFocusStreak older = new UserFocusStreak();
         older.setCurrentStreakDays(8);
         older.setLastQualifiedDate(LocalDate.of(2026, 11, 25));
         when(streakMapper.selectByUserId(USER_ID)).thenReturn(older);
 
-        assertThat(service.getStreak(USER_ID).currentStreakDays()).isZero();
+        assertThat(service.getStreak(USER_ID).getCurrentStreakDays()).isZero();
     }
 
     @Test
@@ -131,10 +131,10 @@ class FocusStatsServiceImplTest {
 
         FocusStreakResponse response = service.getStreak(USER_ID);
 
-        assertThat(response.currentStreakDays()).isZero();
-        assertThat(response.lastQualifiedDate()).isNull();
-        assertThat(response.todayFocusSeconds()).isZero();
-        assertThat(response.todayQualified()).isFalse();
+        assertThat(response.getCurrentStreakDays()).isZero();
+        assertThat(response.getLastQualifiedDate()).isNull();
+        assertThat(response.getTodayFocusSeconds()).isZero();
+        assertThat(response.isTodayQualified()).isFalse();
     }
 
     @Test

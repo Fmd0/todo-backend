@@ -10,9 +10,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
-/**
- * 兑换记录实体与响应 DTO 的转换器。
- */
 @Mapper(componentModel = "spring")
 public interface RedeemedGiftConverter {
 

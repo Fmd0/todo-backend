@@ -4,23 +4,27 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
-import org.example.todobackend.common.jackson.StrictStringDeserializer;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import org.example.todobackend.common.jackson.StrictStringDeserializer;
+import org.example.todobackend.common.jackson.StrictTrimmedStringDeserializer;
 
-/**
- * 更新当前用户资料请求。
- *
- * <p>需要区分“字段未出现”和“字段显式为 null”：未出现的字段不改，显式 null 属于非法值。
- * 因此使用 setter 记录字段是否出现，而不是普通 record。</p>
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @Schema(name = "UpdateProfileRequest", description = "更新当前用户资料请求")
 public class UpdateProfileRequest {
 
-    @Schema(description = "展示昵称，1–16 个 Unicode 码点，不允许 null", example = "小章鱼")
-    @JsonDeserialize(using = StrictStringDeserializer.class)
+    @Getter
+    @Size(max = 16, message = "昵称最多 16 个字符")
+    @Pattern(regexp = "^.*\\S.*$", message = "昵称不能为空")
+    @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "昵称不能包含控制字符")
+    @Schema(description = "展示昵称，1–16 个字符，不允许 null", example = "小章鱼")
+    @JsonDeserialize(using = StrictTrimmedStringDeserializer.class)
     private String nickname;
 
+    @Getter
+    @Pattern(regexp = "^(octopus|fox|whale|cat|rabbit|sunflower|penguin|moon)?$", message = "头像不存在")
     @Schema(description = "预置头像 ID，不允许 null", example = "octopus")
     @JsonDeserialize(using = StrictStringDeserializer.class)
     private String avatarId;
@@ -31,18 +35,10 @@ public class UpdateProfileRequest {
     @JsonIgnore
     private boolean avatarIdPresent;
 
-    public String getNickname() {
-        return nickname;
-    }
-
     @JsonSetter("nickname")
     public void setNickname(String nickname) {
         this.nickname = nickname;
         this.nicknamePresent = true;
-    }
-
-    public String getAvatarId() {
-        return avatarId;
     }
 
     @JsonSetter("avatarId")
@@ -51,18 +47,12 @@ public class UpdateProfileRequest {
         this.avatarIdPresent = true;
     }
 
-    /**
-     * 请求中是否出现了 nickname 字段（即使值为 null）。
-     */
     @JsonIgnore
     @Schema(hidden = true)
     public boolean isNicknamePresent() {
         return nicknamePresent;
     }
 
-    /**
-     * 请求中是否出现了 avatarId 字段（即使值为 null）。
-     */
     @JsonIgnore
     @Schema(hidden = true)
     public boolean isAvatarIdPresent() {

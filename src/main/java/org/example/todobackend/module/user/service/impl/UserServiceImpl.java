@@ -16,7 +16,6 @@ import org.example.todobackend.module.user.entity.User;
 import org.example.todobackend.module.user.mapper.UserMapper;
 import org.example.todobackend.module.user.security.PasswordHasher;
 import org.example.todobackend.module.user.service.UserService;
-import org.example.todobackend.module.user.validation.UserFieldRules;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -31,9 +30,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 用户模块业务实现。
- */
 @Slf4j
 @Service
 public class UserServiceImpl implements UserService {
@@ -68,10 +64,9 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AuthResponse register(RegisterRequest request) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        String username = UserFieldRules.registrationUsername(request == null ? null : request.username(), errors);
-        String password = UserFieldRules.registrationPassword(request == null ? null : request.password(), errors);
-        throwIfErrors(errors);
+        requireBody(request);
+        String username = request.getUsername() == null ? null : request.getUsername().strip();
+        String password = request.getPassword();
 
         if (userMapper.exists(Wrappers.<User>lambdaQuery().eq(User::getUsername, username))) {
             throw new BusinessException(ErrorCode.USERNAME_TAKEN, ErrorCode.USERNAME_TAKEN.message());
@@ -93,7 +88,7 @@ public class UserServiceImpl implements UserService {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
             }
         } catch (DuplicateKeyException exception) {
-            // 并发注册同一用户名时，唯一索引保证只有一个请求成功。
+            // 并发注册同名用户时由唯一索引兜底。
             throw new BusinessException(ErrorCode.USERNAME_TAKEN, ErrorCode.USERNAME_TAKEN.message());
         }
 
@@ -104,10 +99,9 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        String username = UserFieldRules.loginUsername(request == null ? null : request.username(), errors);
-        String password = UserFieldRules.loginPassword(request == null ? null : request.password(), errors);
-        throwIfErrors(errors);
+        requireBody(request);
+        String username = request.getUsername() == null ? null : request.getUsername().strip();
+        String password = request.getPassword();
 
         User user = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
         if (user == null) {
@@ -148,21 +142,19 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, NOTHING_TO_UPDATE_MESSAGE);
         }
 
-        Map<String, String> errors = new LinkedHashMap<>();
         String nickname = null;
         String avatarId = null;
         boolean nicknameChanged = false;
         boolean avatarIdChanged = false;
 
         if (request.isNicknamePresent()) {
-            nickname = UserFieldRules.nickname(request.getNickname(), errors);
+            nickname = request.getNickname() == null ? null : request.getNickname().strip();
             nicknameChanged = nickname != null && !nickname.equals(user.getNickname());
         }
         if (request.isAvatarIdPresent()) {
-            avatarId = UserFieldRules.avatarId(request.getAvatarId(), errors);
+            avatarId = request.getAvatarId();
             avatarIdChanged = avatarId != null && !avatarId.equals(user.getAvatarId());
         }
-        throwIfErrors(errors);
 
         if (!nicknameChanged && !avatarIdChanged) {
             return userConverter.toResponse(user);
@@ -180,7 +172,7 @@ public class UserServiceImpl implements UserService {
 
         int updatedRows = userMapper.update(null, updateWrapper);
         if (updatedRows == 0) {
-            // 极端情况下用户被并发删除；本期不提供删除接口，仍按令牌失效处理。
+            // 用户被并发删除时按令牌失效处理。
             throw new BusinessException(ErrorCode.UNAUTHORIZED, UNAUTHORIZED_MESSAGE);
         }
 
@@ -196,6 +188,15 @@ public class UserServiceImpl implements UserService {
         return userConverter.toResponse(user);
     }
 
+    private void requireBody(Object request) {
+        if (request == null) {
+            Map<String, String> fields = new LinkedHashMap<>();
+            fields.put("username", "请输入用户名");
+            fields.put("password", "请输入密码");
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "请输入用户名", fields);
+        }
+    }
+
     private User requireUser(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, UNAUTHORIZED_MESSAGE);
@@ -207,13 +208,6 @@ public class UserServiceImpl implements UserService {
         return user;
     }
 
-    private void throwIfErrors(Map<String, String> errors) {
-        if (!errors.isEmpty()) {
-            String message = errors.values().iterator().next();
-            throw new BusinessException(ErrorCode.VALIDATION_ERROR, message, errors);
-        }
-    }
-
     private BusinessException invalidCredentials() {
         return new BusinessException(ErrorCode.INVALID_CREDENTIALS, INVALID_CREDENTIALS_MESSAGE);
     }
@@ -222,9 +216,6 @@ public class UserServiceImpl implements UserService {
         return LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
     }
 
-    /**
-     * 保证实际发生修改时 updatedAt 一定前进，即使两次写入发生在同一毫秒。
-     */
     private LocalDateTime nextUpdatedAt(LocalDateTime current) {
         LocalDateTime candidate = now();
         if (!candidate.isAfter(current)) {

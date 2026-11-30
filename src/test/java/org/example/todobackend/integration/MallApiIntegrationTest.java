@@ -30,15 +30,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 积分商城全链路测试。
- *
- * <p>默认跳过，避免没有 Docker 的环境构建失败；需要 Docker 时执行：
- * {@code RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=MallApiIntegrationTest}。</p>
- *
- * <p>测试数据只写入 Testcontainers 临时 MySQL 容器，不连接共享数据库；测试结束销毁临时容器，
- * 不对任何既有库表执行删除操作。</p>
- */
 @EnabledIfEnvironmentVariable(named = "RUN_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -87,7 +78,7 @@ class MallApiIntegrationTest {
         Auth alice = register();
         Auth bob = register();
 
-        JsonNode emptyOverview = overview(alice.token()).getBody();
+        JsonNode emptyOverview = overview(alice.getToken()).getBody();
         assertThat(emptyOverview.path("profile").path("points").asLong()).isZero();
         assertThat(emptyOverview.path("profile").path("todayEarned").asLong()).isZero();
         assertThat(emptyOverview.path("profile").path("weekEarned").asLong()).isZero();
@@ -98,10 +89,10 @@ class MallApiIntegrationTest {
         insertItem(cheapItem, "小礼品", "便宜礼品", "🎟️", "peach", 500, null);
         insertItem(premiumItem, "大礼品", "高级礼品", "🎁", "sky", 2000, "限量");
 
-        insertTransaction(alice.userId(), 1800L, "focus_reward", null);
-        insertTransaction(alice.userId(), 10000L, "admin_adjustment", null);
+        insertTransaction(alice.getUserId(), 1800L, "focus_reward", null);
+        insertTransaction(alice.getUserId(), 10000L, "admin_adjustment", null);
 
-        JsonNode overview = overview(alice.token()).getBody();
+        JsonNode overview = overview(alice.getToken()).getBody();
         assertThat(overview.path("profile").path("points").asLong()).isEqualTo(11800);
         assertThat(overview.path("profile").path("todayEarned").asLong()).isEqualTo(1800);
         assertThat(overview.path("profile").path("weekEarned").asLong()).isEqualTo(1800);
@@ -114,7 +105,7 @@ class MallApiIntegrationTest {
         assertThat(overview.path("items").get(0).has("createdAt")).isFalse();
         assertThat(overview.path("items").get(0).has("updatedAt")).isFalse();
 
-        ResponseEntity<JsonNode> redeemed = redeem(alice.token(), cheapItem);
+        ResponseEntity<JsonNode> redeemed = redeem(alice.getToken(), cheapItem);
         assertThat(redeemed.getStatusCode().value()).isEqualTo(201);
         JsonNode result = redeemed.getBody();
         assertThat(result.path("profile").path("points").asLong()).isEqualTo(11300);
@@ -145,40 +136,40 @@ class MallApiIntegrationTest {
         assertThat(snapshot.get("item_tone")).isEqualTo("peach");
         assertThat(((Number) snapshot.get("points_spent")).intValue()).isEqualTo(500);
 
-        JsonNode redemptions = redemptions(alice.token()).getBody();
+        JsonNode redemptions = redemptions(alice.getToken()).getBody();
         assertThat(redemptions).hasSize(1);
         assertThat(redemptions.get(0).path("name").asText()).isEqualTo("小礼品");
-        assertThat(redemptions(alice.token()).getStatusCode().value()).isEqualTo(200);
-        assertThat(redemptions(bob.token()).getBody()).isEmpty();
-        assertThat(overview(bob.token()).getBody().path("items")).hasSize(2);
-        assertThat(overview(bob.token()).getBody().path("profile").path("points").asLong()).isZero();
+        assertThat(redemptions(alice.getToken()).getStatusCode().value()).isEqualTo(200);
+        assertThat(redemptions(bob.getToken()).getBody()).isEmpty();
+        assertThat(overview(bob.getToken()).getBody().path("items")).hasSize(2);
+        assertThat(overview(bob.getToken()).getBody().path("profile").path("points").asLong()).isZero();
 
         jdbcTemplate.update("UPDATE mall_items SET name = ?, points = ?, tone = ? WHERE id = ?",
                 "改名礼品", 3000, "stone", cheapItem);
-        JsonNode updatedOverview = overview(alice.token()).getBody();
+        JsonNode updatedOverview = overview(alice.getToken()).getBody();
         JsonNode updatedCheapItem = findItem(updatedOverview, cheapItem);
         assertThat(updatedCheapItem.path("name").asText()).isEqualTo("改名礼品");
         assertThat(updatedCheapItem.path("points").asInt()).isEqualTo(3000);
-        JsonNode historical = redemptions(alice.token()).getBody();
+        JsonNode historical = redemptions(alice.getToken()).getBody();
         assertThat(historical.get(0).path("name").asText()).isEqualTo("小礼品");
         assertThat(historical.get(0).path("points").asInt()).isEqualTo(500);
         assertThat(historical.get(0).path("tone").asText()).isEqualTo("peach");
 
         jdbcTemplate.update("DELETE FROM mall_items WHERE id = ?", cheapItem);
-        assertThat(overview(alice.token()).getBody().path("items")).hasSize(1);
-        assertThat(redemptions(alice.token()).getBody().get(0).path("name").asText()).isEqualTo("小礼品");
+        assertThat(overview(alice.getToken()).getBody().path("items")).hasSize(1);
+        assertThat(redemptions(alice.getToken()).getBody().get(0).path("name").asText()).isEqualTo("小礼品");
 
         String expensiveItem = testItemId();
         insertItem(expensiveItem, "超贵礼品", "买不起", "💎", "stone", 999999, null);
-        long transactionsBefore = countTransactions(alice.userId());
-        ResponseEntity<JsonNode> insufficient = redeem(alice.token(), expensiveItem);
+        long transactionsBefore = countTransactions(alice.getUserId());
+        ResponseEntity<JsonNode> insufficient = redeem(alice.getToken(), expensiveItem);
         assertThat(insufficient.getStatusCode().value()).isEqualTo(409);
         assertThat(insufficient.getBody().path("error").path("code").asText()).isEqualTo("INSUFFICIENT_POINTS");
         assertThat(insufficient.getBody().path("error").path("message").asText()).isEqualTo("积分不足");
-        assertThat(countRedemptions(alice.userId())).isEqualTo(1);
-        assertThat(countTransactions(alice.userId())).isEqualTo(transactionsBefore);
+        assertThat(countRedemptions(alice.getUserId())).isEqualTo(1);
+        assertThat(countTransactions(alice.getUserId())).isEqualTo(transactionsBefore);
 
-        ResponseEntity<JsonNode> missing = redeem(alice.token(), testItemId());
+        ResponseEntity<JsonNode> missing = redeem(alice.getToken(), testItemId());
         assertThat(missing.getStatusCode().value()).isEqualTo(404);
         assertThat(missing.getBody().path("error").path("code").asText()).isEqualTo("MALL_ITEM_NOT_FOUND");
         assertThat(missing.getBody().path("error").path("message").asText()).isEqualTo("礼品不存在");
@@ -195,7 +186,7 @@ class MallApiIntegrationTest {
     @Test
     void concurrentRedemptionsNeverOverdraw() throws Exception {
         Auth auth = register();
-        insertTransaction(auth.userId(), 3000L, "focus_reward", null);
+        insertTransaction(auth.getUserId(), 3000L, "focus_reward", null);
         String itemId = testItemId();
         insertItem(itemId, "并发礼品", "并发兑换", "🎁", "lilac", 2000, null);
 
@@ -203,8 +194,8 @@ class MallApiIntegrationTest {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
-            Future<Integer> first = executor.submit(() -> redeemConcurrently(auth.token(), itemId, ready, start));
-            Future<Integer> second = executor.submit(() -> redeemConcurrently(auth.token(), itemId, ready, start));
+            Future<Integer> first = executor.submit(() -> redeemConcurrently(auth.getToken(), itemId, ready, start));
+            Future<Integer> second = executor.submit(() -> redeemConcurrently(auth.getToken(), itemId, ready, start));
             ready.await(5, TimeUnit.SECONDS);
             start.countDown();
 
@@ -212,9 +203,9 @@ class MallApiIntegrationTest {
                     first.get(15, TimeUnit.SECONDS),
                     second.get(15, TimeUnit.SECONDS));
             assertThat(statuses).containsExactlyInAnyOrder(201, 409);
-            assertThat(overview(auth.token()).getBody().path("profile").path("points").asLong()).isEqualTo(1000);
-            assertThat(countRedemptions(auth.userId())).isEqualTo(1);
-            assertThat(countTransactions(auth.userId())).isEqualTo(2);
+            assertThat(overview(auth.getToken()).getBody().path("profile").path("points").asLong()).isEqualTo(1000);
+            assertThat(countRedemptions(auth.getUserId())).isEqualTo(1);
+            assertThat(countTransactions(auth.getUserId())).isEqualTo(2);
         } finally {
             executor.shutdownNow();
         }
@@ -327,6 +318,23 @@ class MallApiIntegrationTest {
         return "http://127.0.0.1:" + port;
     }
 
-    private record Auth(String token, String userId) {
+    private static class Auth {
+
+        private final String token;
+
+        private final String userId;
+
+        private Auth(String token, String userId) {
+            this.token = token;
+            this.userId = userId;
+        }
+
+        private String getToken() {
+            return token;
+        }
+
+        private String getUserId() {
+            return userId;
+        }
     }
 }

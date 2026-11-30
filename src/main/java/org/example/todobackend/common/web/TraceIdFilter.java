@@ -13,11 +13,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
-/**
- * 为每个请求生成 traceId，写入 MDC 与响应头，便于日志串联。
- *
- * <p>traceId 只放在日志和响应头中，不放入接口响应体，避免破坏用户模块定义的响应结构。</p>
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class TraceIdFilter extends OncePerRequestFilter {

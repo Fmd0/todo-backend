@@ -10,9 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
-/**
- * 超时扫描的单会话事务处理。
- */
 @Slf4j
 @Service
 public class FocusTimeoutServiceImpl implements FocusTimeoutService {

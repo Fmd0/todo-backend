@@ -4,11 +4,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * 业务异常。
- *
- * <p>由 Service 层抛出，由 {@link GlobalExceptionHandler} 统一转换为接口错误响应。</p>
- */
 public class BusinessException extends RuntimeException {
 
     private final ErrorCode errorCode;

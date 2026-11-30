@@ -31,15 +31,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 全链路接口测试。
- *
- * <p>默认跳过，避免没有 Docker 的环境构建失败；需要 Docker 时执行：
- * {@code RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest}。</p>
- *
- * <p>测试数据只写入 Testcontainers 临时 MySQL 容器，不连接共享数据库；测试结束销毁容器即可，
- * 不对任何既有库表执行删除操作。</p>
- */
 @EnabledIfEnvironmentVariable(named = "RUN_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -49,7 +40,7 @@ class UserApiIntegrationTest {
 
     private static MySQLContainer<?> startContainer() {
         if (!"true".equalsIgnoreCase(System.getenv("RUN_INTEGRATION_TESTS"))) {
-            // 默认不启动 Docker，保证普通 mvn test 在没有 Docker 的环境中也能干净通过。
+
             return null;
         }
         MySQLContainer<?> container = new MySQLContainer<>("mysql:8.4")

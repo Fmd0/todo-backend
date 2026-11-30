@@ -9,12 +9,6 @@ import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import java.io.IOException;
 import java.math.BigInteger;
 
-/**
- * 严格整数反序列化器。
- *
- * <p>只接受 JSON 整数字面量和 null；字符串、布尔、小数都会被拒绝，避免 Jackson 默认的类型
- * 强制转换把 "30" 或 30.5 静默变成 30。范围校验留给 Service，以便返回字段级中文错误。</p>
- */
 public class StrictIntegerDeserializer extends JsonDeserializer<Integer> {
 
     private static final BigInteger MIN = BigInteger.valueOf(Integer.MIN_VALUE);

@@ -27,15 +27,6 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * 任务模块全链路测试。
- *
- * <p>默认跳过，避免没有 Docker 的环境构建失败；需要 Docker 时执行：
- * {@code RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=TaskApiIntegrationTest}。</p>
- *
- * <p>测试数据只写入 Testcontainers 临时 MySQL 容器，不连接共享数据库；容器内数据只用于本次测试，
- * 测试结束销毁临时容器，不对任何既有库表执行删除操作。</p>
- */
 @EnabledIfEnvironmentVariable(named = "RUN_INTEGRATION_TESTS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -84,9 +75,9 @@ class TaskApiIntegrationTest {
         Auth auth = register();
         String date = "2026-11-25";
 
-        assertThat(getTasks(auth.token(), date).getBody()).isEmpty();
+        assertThat(getTasks(auth.getToken(), date).getBody()).isEmpty();
 
-        ResponseEntity<JsonNode> created = createTask(auth.token(), Map.of(
+        ResponseEntity<JsonNode> created = createTask(auth.getToken(), Map.of(
                 "title", "写周报",
                 "durationMinutes", 30,
                 "timeType", "afternoon",
@@ -109,7 +100,7 @@ class TaskApiIntegrationTest {
         assertThat(first.has("userId")).isFalse();
         assertThat(first.has("user_id")).isFalse();
 
-        ResponseEntity<JsonNode> minimal = createTask(auth.token(), Map.of(
+        ResponseEntity<JsonNode> minimal = createTask(auth.getToken(), Map.of(
                 "title", "最小任务",
                 "durationMinutes", 1,
                 "timeType", "anytime",
@@ -120,14 +111,14 @@ class TaskApiIntegrationTest {
         assertThat(minimal.getBody().has("emoji")).isFalse();
         assertThat(minimal.getBody().has("notes")).isFalse();
 
-        JsonNode list = getTasks(auth.token(), date).getBody();
+        JsonNode list = getTasks(auth.getToken(), date).getBody();
         assertThat(list).hasSize(2);
         assertThat(List.of(
                 list.get(0).path("id").asText(),
                 list.get(1).path("id").asText()))
                 .containsExactlyInAnyOrder(firstId, secondId);
 
-        ResponseEntity<JsonNode> updated = updateTask(auth.token(), firstId, Map.of(
+        ResponseEntity<JsonNode> updated = updateTask(auth.getToken(), firstId, Map.of(
                 "title", "更新后的任务",
                 "durationMinutes", 45,
                 "timeType", "evening",
@@ -146,12 +137,12 @@ class TaskApiIntegrationTest {
         assertThat(Instant.parse(updatedBody.path("updatedAt").asText()))
                 .isAfter(Instant.parse(first.path("updatedAt").asText()));
 
-        assertThat(getTasks(auth.token(), date).getBody()).hasSize(1);
-        assertThat(getTasks(auth.token(), "2026-11-26").getBody()).hasSize(1);
+        assertThat(getTasks(auth.getToken(), date).getBody()).hasSize(1);
+        assertThat(getTasks(auth.getToken(), "2026-11-26").getBody()).hasSize(1);
 
-        assertThat(deleteTask(auth.token(), firstId).getStatusCode().value()).isEqualTo(204);
-        assertThat(getTasks(auth.token(), "2026-11-26").getBody()).isEmpty();
-        assertThat(deleteTask(auth.token(), firstId).getStatusCode().value()).isEqualTo(404);
+        assertThat(deleteTask(auth.getToken(), firstId).getStatusCode().value()).isEqualTo(204);
+        assertThat(getTasks(auth.getToken(), "2026-11-26").getBody()).isEmpty();
+        assertThat(deleteTask(auth.getToken(), firstId).getStatusCode().value()).isEqualTo(404);
     }
 
     @Test
@@ -160,22 +151,22 @@ class TaskApiIntegrationTest {
         Auth bob = register();
         String date = "2026-11-27";
 
-        ResponseEntity<JsonNode> created = createTask(alice.token(), Map.of(
+        ResponseEntity<JsonNode> created = createTask(alice.getToken(), Map.of(
                 "title", "Alice 的任务",
                 "durationMinutes", 30,
                 "timeType", "morning",
                 "date", date));
         String taskId = created.getBody().path("id").asText();
 
-        assertThat(getTasks(bob.token(), date).getBody()).isEmpty();
-        assertThat(updateTask(bob.token(), taskId, Map.of(
+        assertThat(getTasks(bob.getToken(), date).getBody()).isEmpty();
+        assertThat(updateTask(bob.getToken(), taskId, Map.of(
                 "title", "被篡改",
                 "durationMinutes", 30,
                 "timeType", "morning",
                 "date", date)).getStatusCode().value()).isEqualTo(404);
-        assertThat(deleteTask(bob.token(), taskId).getStatusCode().value()).isEqualTo(404);
+        assertThat(deleteTask(bob.getToken(), taskId).getStatusCode().value()).isEqualTo(404);
 
-        JsonNode aliceList = getTasks(alice.token(), date).getBody();
+        JsonNode aliceList = getTasks(alice.getToken(), date).getBody();
         assertThat(aliceList).hasSize(1);
         assertThat(aliceList.get(0).path("title").asText()).isEqualTo("Alice 的任务");
         assertThat(aliceList.get(0).has("userId")).isFalse();
@@ -183,14 +174,14 @@ class TaskApiIntegrationTest {
 
         String storedUserId = jdbcTemplate.queryForObject(
                 "SELECT user_id FROM tasks WHERE id = ?", String.class, taskId);
-        assertThat(storedUserId).isEqualTo(alice.userId());
+        assertThat(storedUserId).isEqualTo(alice.getUserId());
     }
 
     @Test
     void focusedFieldsAreReadOnlyForTaskApi() {
         Auth auth = register();
         String date = "2026-11-28";
-        String taskId = createTask(auth.token(), Map.of(
+        String taskId = createTask(auth.getToken(), Map.of(
                 "title", "专注任务",
                 "durationMinutes", 30,
                 "timeType", "evening",
@@ -199,7 +190,7 @@ class TaskApiIntegrationTest {
         jdbcTemplate.update(
                 "UPDATE tasks SET completed = 1, focused_seconds = 123 WHERE id = ?", taskId);
 
-        ResponseEntity<JsonNode> updated = updateTask(auth.token(), taskId, Map.of(
+        ResponseEntity<JsonNode> updated = updateTask(auth.getToken(), taskId, Map.of(
                 "title", "专注任务已编辑",
                 "durationMinutes", 20,
                 "timeType", "evening",
@@ -213,7 +204,7 @@ class TaskApiIntegrationTest {
         assertThat(updated.getBody().path("title").asText()).isEqualTo("专注任务已编辑");
         assertThat(updated.getBody().path("durationMinutes").asInt()).isEqualTo(20);
 
-        JsonNode listed = getTasks(auth.token(), date).getBody().get(0);
+        JsonNode listed = getTasks(auth.getToken(), date).getBody().get(0);
         assertThat(listed.path("completed").asBoolean()).isTrue();
         assertThat(listed.path("focusedSeconds").asLong()).isEqualTo(123);
     }
@@ -226,12 +217,12 @@ class TaskApiIntegrationTest {
         assertThat(getTasks("invalid-token", "2026-11-25").getStatusCode().value()).isEqualTo(401);
         assertThat(get("/api/tasks", null).getStatusCode().value()).isEqualTo(401);
 
-        ResponseEntity<JsonNode> missingDate = getTasks(auth.token(), null);
+        ResponseEntity<JsonNode> missingDate = getTasks(auth.getToken(), null);
         assertThat(missingDate.getStatusCode().value()).isEqualTo(422);
         assertThat(missingDate.getBody().path("error").path("fields").path("date").asText())
                 .isEqualTo("请选择任务日期");
 
-        ResponseEntity<JsonNode> invalidDate = getTasks(auth.token(), "2026-02-30");
+        ResponseEntity<JsonNode> invalidDate = getTasks(auth.getToken(), "2026-02-30");
         assertThat(invalidDate.getStatusCode().value()).isEqualTo(422);
         assertThat(invalidDate.getBody().path("error").path("code").asText()).isEqualTo("VALIDATION_ERROR");
 
@@ -243,7 +234,7 @@ class TaskApiIntegrationTest {
                 "emoji", "a".repeat(33),
                 "iconTone", "dark",
                 "notes", "a".repeat(2001));
-        ResponseEntity<JsonNode> invalidCreate = createTask(auth.token(), invalid);
+        ResponseEntity<JsonNode> invalidCreate = createTask(auth.getToken(), invalid);
         assertThat(invalidCreate.getStatusCode().value()).isEqualTo(422);
         JsonNode fields = invalidCreate.getBody().path("error").path("fields");
         assertThat(fields.path("title").asText()).isEqualTo("任务标题不能为空");
@@ -259,7 +250,7 @@ class TaskApiIntegrationTest {
                 "durationMinutes", "30",
                 "timeType", "afternoon",
                 "date", "2026-11-25");
-        ResponseEntity<JsonNode> stringDurationResponse = createTask(auth.token(), stringDuration);
+        ResponseEntity<JsonNode> stringDurationResponse = createTask(auth.getToken(), stringDuration);
         assertThat(stringDurationResponse.getStatusCode().value()).isEqualTo(422);
         assertThat(stringDurationResponse.getBody().path("error").path("fields")
                 .path("durationMinutes").asText()).isEqualTo("专注时长必须是整数");
@@ -269,7 +260,7 @@ class TaskApiIntegrationTest {
                 "durationMinutes", 30.5,
                 "timeType", "afternoon",
                 "date", "2026-11-25");
-        assertThat(createTask(auth.token(), floatDuration).getStatusCode().value()).isEqualTo(422);
+        assertThat(createTask(auth.getToken(), floatDuration).getStatusCode().value()).isEqualTo(422);
 
         Map<String, Object> unknownFields = Map.of(
                 "title", "忽略字段任务",
@@ -281,12 +272,12 @@ class TaskApiIntegrationTest {
                 "completed", true,
                 "focusedSeconds", 999,
                 "id", UUID.randomUUID().toString());
-        ResponseEntity<JsonNode> unknownResponse = createTask(auth.token(), unknownFields);
+        ResponseEntity<JsonNode> unknownResponse = createTask(auth.getToken(), unknownFields);
         assertThat(unknownResponse.getStatusCode().value()).isEqualTo(201);
         assertThat(unknownResponse.getBody().path("completed").asBoolean()).isFalse();
         assertThat(unknownResponse.getBody().path("focusedSeconds").asLong()).isZero();
         assertThat(unknownResponse.getBody().has("userId")).isFalse();
-        assertThat(deleteTask(auth.token(), unknownResponse.getBody().path("id").asText())
+        assertThat(deleteTask(auth.getToken(), unknownResponse.getBody().path("id").asText())
                 .getStatusCode().value()).isEqualTo(204);
     }
 
@@ -296,7 +287,7 @@ class TaskApiIntegrationTest {
         String date = "2026-11-30";
         List<String> ids = new ArrayList<>();
         for (int index = 0; index < 3; index++) {
-            ResponseEntity<JsonNode> response = createTask(auth.token(), Map.of(
+            ResponseEntity<JsonNode> response = createTask(auth.getToken(), Map.of(
                     "title", "同名任务",
                     "durationMinutes", 30,
                     "timeType", "afternoon",
@@ -305,7 +296,7 @@ class TaskApiIntegrationTest {
             ids.add(response.getBody().path("id").asText());
         }
 
-        JsonNode list = getTasks(auth.token(), date).getBody();
+        JsonNode list = getTasks(auth.getToken(), date).getBody();
         assertThat(list).hasSize(3);
         Instant previousCreatedAt = Instant.MIN;
         String previousId = "";
@@ -324,14 +315,14 @@ class TaskApiIntegrationTest {
     @Test
     void dateIsStoredAsLiteralCalendarDay() {
         Auth auth = register();
-        createTask(auth.token(), Map.of(
+        createTask(auth.getToken(), Map.of(
                 "title", "跨年任务",
                 "durationMinutes", 30,
                 "timeType", "anytime",
                 "date", "2026-01-01"));
 
-        assertThat(getTasks(auth.token(), "2026-01-01").getBody()).hasSize(1);
-        assertThat(getTasks(auth.token(), "2025-12-31").getBody()).isEmpty();
+        assertThat(getTasks(auth.getToken(), "2026-01-01").getBody()).hasSize(1);
+        assertThat(getTasks(auth.getToken(), "2025-12-31").getBody()).isEmpty();
     }
 
     private Auth register() {
@@ -385,6 +376,23 @@ class TaskApiIntegrationTest {
         return "http://127.0.0.1:" + port;
     }
 
-    private record Auth(String token, String userId) {
+    private static class Auth {
+
+        private final String token;
+
+        private final String userId;
+
+        private Auth(String token, String userId) {
+            this.token = token;
+            this.userId = userId;
+        }
+
+        private String getToken() {
+            return token;
+        }
+
+        private String getUserId() {
+            return userId;
+        }
     }
 }

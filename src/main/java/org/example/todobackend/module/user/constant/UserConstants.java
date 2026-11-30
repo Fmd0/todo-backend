@@ -2,24 +2,12 @@ package org.example.todobackend.module.user.constant;
 
 import java.util.Set;
 
-/**
- * 用户模块常量。
- */
 public final class UserConstants {
 
-    /**
-     * 注册时的默认昵称。
-     */
     public static final String DEFAULT_NICKNAME = "小章鱼";
 
-    /**
-     * 注册时的默认头像 ID。
-     */
     public static final String DEFAULT_AVATAR_ID = "octopus";
 
-    /**
-     * 允许的 8 个预置头像 ID。
-     */
     public static final Set<String> AVATAR_IDS = Set.of("octopus", "fox", "whale", "cat", "rabbit", "sunflower",
                                                         "penguin", "moon");
 

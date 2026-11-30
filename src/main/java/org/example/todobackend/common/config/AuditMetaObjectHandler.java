@@ -9,13 +9,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
-/**
- * 创建时间自动填充。
- *
- * <p>{@code updated_at} 故意不在 {@link #updateFill(MetaObject)} 中自动刷新：
- * 用户模块要求只有昵称或头像实际变化时才更新该字段，登录、查询等操作不得刷新。
- * 资料更新由 Service 显式写入 {@code updated_at}。</p>
- */
 @Component
 public class AuditMetaObjectHandler implements MetaObjectHandler {
 
@@ -34,6 +27,6 @@ public class AuditMetaObjectHandler implements MetaObjectHandler {
 
     @Override
     public void updateFill(MetaObject metaObject) {
-        // 用户模块的 updatedAt 由业务显式维护，禁止在这里无条件刷新。
+        // updatedAt 只在业务字段实际变化时由 Service 显式刷新。
     }
 }

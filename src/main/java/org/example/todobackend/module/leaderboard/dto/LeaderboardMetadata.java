@@ -1,9 +1,17 @@
 package org.example.todobackend.module.leaderboard.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
-/**
- * Redis Hash 中保存的榜单展示资料。
- */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record LeaderboardMetadata(String nickname, String avatarId) {}
+public class LeaderboardMetadata {
+
+    private String nickname;
+
+    private String avatarId;
+}

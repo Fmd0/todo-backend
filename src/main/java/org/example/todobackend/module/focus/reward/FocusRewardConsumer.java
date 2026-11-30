@@ -9,9 +9,6 @@ import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-/**
- * 专注奖励 Kafka 消费者；数据库事务成功后才手动 ack。
- */
 @Slf4j
 @Component
 public class FocusRewardConsumer {
@@ -35,10 +32,10 @@ public class FocusRewardConsumer {
             acknowledgment.acknowledge();
             return;
         }
-        if (event.schemaVersion() != 1 || event.deltaSeconds() <= 0 || !StringUtils.hasText(
-            event.eventId()) || !StringUtils.hasText(event.userId()) || !StringUtils.hasText(
-            event.sessionId()) || event.settledAt() == null) {
-            log.warn("focus reward invalid event skipped, eventId={}", event.eventId());
+        if (event.getSchemaVersion() != 1 || event.getDeltaSeconds() <= 0 || !StringUtils.hasText(
+            event.getEventId()) || !StringUtils.hasText(event.getUserId()) || !StringUtils.hasText(
+            event.getSessionId()) || event.getSettledAt() == null) {
+            log.warn("focus reward invalid event skipped, eventId={}", event.getEventId());
             acknowledgment.acknowledge();
             return;
         }
@@ -46,7 +43,7 @@ public class FocusRewardConsumer {
             consumerService.handle(event);
             acknowledgment.acknowledge();
         } catch (Exception exception) {
-            log.error("focus reward consume failed, eventId={}", event.eventId(), exception);
+            log.error("focus reward consume failed, eventId={}", event.getEventId(), exception);
         }
     }
 }

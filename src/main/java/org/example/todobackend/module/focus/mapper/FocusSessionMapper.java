@@ -8,14 +8,8 @@ import org.example.todobackend.module.focus.entity.FocusSession;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 专注会话 Mapper。
- */
 public interface FocusSessionMapper extends BaseMapper<FocusSession> {
 
-    /**
-     * 操作已有会话时锁定会话行；调用方必须遵守锁顺序。
-     */
     @Select("""
         SELECT id, user_id, task_id, status, planned_seconds, accumulated_seconds,
                started_at, last_resume_at, last_heartbeat_at, pause_started_at, ended_at, end_reason
@@ -23,11 +17,9 @@ public interface FocusSessionMapper extends BaseMapper<FocusSession> {
         WHERE id = #{id}
         FOR UPDATE
         """)
+        // 调用方必须先锁用户行，再锁会话行。
     FocusSession selectByIdForUpdate(@Param("id") String id);
 
-    /**
-     * 查找仍为 running 且心跳时间严格早于阈值的候选会话。
-     */
     @Select("""
         SELECT id
         FROM focus_sessions

@@ -4,11 +4,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
-/**
- * 专注模块定时任务的专属调度线程池。
- *
- * <p>超时扫描与 outbox 发布各用一条调度线程，互不阻塞；关闭应用时等待当前任务结束。</p>
- */
 @Configuration
 public class FocusSchedulerConfig {
 

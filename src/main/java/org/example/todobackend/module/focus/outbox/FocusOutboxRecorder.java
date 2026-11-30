@@ -10,11 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * 在专注结算事务内更新会话累计值，并写入奖励 outbox。
- *
- * <p>只有正增量产生 outbox 事件；插入失败会让整个结算事务回滚。</p>
- */
 @Component
 public class FocusOutboxRecorder {
 
@@ -26,6 +21,7 @@ public class FocusOutboxRecorder {
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public void applyDelta(FocusSession session, long delta, LocalDateTime now, FocusOutboxCause cause) {
+        // 只有正增量写事件；插入失败会让整个结算事务回滚。
         if (delta > 0) {
             session.setAccumulatedSeconds((int) ((long) session.getAccumulatedSeconds() + delta));
             session.setLastResumeAt(session.getLastResumeAt().plusSeconds(delta));
