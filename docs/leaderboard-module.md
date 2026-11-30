@@ -1,6 +1,6 @@
 # 排行榜模块后端实现说明
 
-本文记录「排行榜页面」后端的统计口径、Redis 缓存、定时刷新、Redisson 锁与只读接口。用户见 [用户模块文档](user-module.md)，专注会话见 [专注模块文档](focus-module.md)。
+本文记录「排行榜页面」后端的统计口径、Redis 缓存、定时刷新、ShedLock 调度互斥与只读接口。用户见 [用户模块文档](user-module.md)，专注会话见 [专注模块文档](focus-module.md)。
 
 ## 1. 接口
 
@@ -62,39 +62,42 @@ CREATE INDEX idx_focus_sessions_started_user
 
 ## 5. 刷新任务
 
-### 5.1 线程池
+### 5.1 专属调度线程池
 
-`LeaderboardExecutorConfig` 提供 `leaderboardExecutor`：
+`LeaderboardSchedulerConfig` 提供两个单线程 `ThreadPoolTaskScheduler`，分别绑定日榜和周榜：
 
-- core/max = 2，线程名前缀 `leaderboard-`。
-- 有界队列容量 2；拒绝时由调度器捕获并跳过本轮。
-- 应用关闭时等待任务完成，最多 30 秒。
+- 日榜：`leaderboardDailyTaskScheduler`，线程名前缀 `leaderboard-daily-`。
+- 周榜：`leaderboardWeeklyTaskScheduler`，线程名前缀 `leaderboard-weekly-`。
+- 应用关闭时等待当前刷新完成，最多 30 秒。
+- 两个榜单线程隔离，日榜聚合不会阻塞周榜。
 
-### 5.2 定时器
+### 5.2 定时器与 ShedLock
 
 `LeaderboardRefreshScheduler`：
 
-- 日榜、周榜两个独立 `@Scheduled` 方法，默认每 20 秒，启动立即执行。
-- 调度线程只提交任务；每个榜单用 `AtomicBoolean` 防止上一轮未完成时并行。
-- 线程池拒绝时复位标记并记录日志；日榜/周榜失败互不影响。
+- 日榜、周榜两个独立 `@Scheduled` 方法，通过 `scheduler` 属性绑定上面的专属线程池，默认每 20 秒触发，启动立即执行。
+- 刷新在调度线程内同步执行；`fixedDelay` 保证同一实例上一轮结束后才进入下一轮。
+- 每个方法标注 `@SchedulerLock`：
+  - 日榜锁名 `leaderboard-refresh-daily`。
+  - 周榜锁名 `leaderboard-refresh-weekly`。
+  - `lockAtMostFor=5m`、`lockAtLeastFor=5s`；多实例同时触发时只有一个实例执行，其余实例直接跳过本轮，且 5 秒内不会重复刷新。
+- 刷新异常被捕获并记录日志，日榜/周榜互不影响。
 
-### 5.3 Redisson 锁
+### 5.3 并发与幂等
 
-- 日榜锁：`leaderboard:refresh:daily:lock`。
-- 周榜锁：`leaderboard:refresh:weekly:lock`。
-- `RedissonClientProvider` 懒加载客户端，Redis 暂不可用不阻止应用启动。
-- `tryLock(0, 120s)`，获取失败立即跳过；`finally` 中仅持有者释放。
-- 两把锁独立，日榜/周榜可并行。
+- 多实例互斥由调度入口的 ShedLock 统一保证，刷新服务不再额外获取 Redisson 业务锁。
+- 日榜、周榜锁名独立，两个榜单仍可并行刷新。
+- 刷新先写临时 key 再 Lua 原子替换，重复执行不会暴露半成品；失败保留旧正式 key。
+- 当前刷新服务只由定时任务调用；若未来新增直接调用入口，需要重新评估并发控制。
 
 ### 5.4 单榜刷新
 
-1. 获取本榜 Redisson 锁。
-2. 计算上海时区周期，转换为 UTC 数据库边界。
-3. 聚合全部状态会话，关联用户资料。
-4. 元数据缺失用户跳过。
-5. 写入唯一后缀临时 ZSet/Hash，设置 TTL。
-6. Lua 脚本原子 `RENAME` 临时 ZSet→正式 ZSet、临时 Hash→正式 Hash。
-7. `finally` 释放锁；失败清理临时 key，保留旧正式 key。
+1. 计算上海时区周期，转换为 UTC 数据库边界。
+2. 聚合全部状态会话，关联用户资料。
+3. 元数据缺失用户跳过。
+4. 写入唯一后缀临时 ZSet/Hash，设置 TTL。
+5. Lua 脚本原子 `RENAME` 临时 ZSet→正式 ZSet、临时 Hash→正式 Hash。
+6. `finally` 清理临时 key；失败保留旧正式 key。
 
 全量为空时使用 Lua 原子删除正式 key，下一次读为空榜。
 
@@ -106,19 +109,21 @@ CREATE INDEX idx_focus_sessions_started_user
 - [LeaderboardRefreshScheduler.java](../src/main/java/org/example/todobackend/module/leaderboard/scheduler/LeaderboardRefreshScheduler.java)
 - [LeaderboardMapper.java](../src/main/java/org/example/todobackend/module/leaderboard/mapper/LeaderboardMapper.java)
 - [LeaderboardWindow.java](../src/main/java/org/example/todobackend/module/leaderboard/service/LeaderboardWindow.java)
-- [RedissonClientProvider.java](../src/main/java/org/example/todobackend/infrastructure/redis/RedissonClientProvider.java)
-- [LeaderboardExecutorConfig.java](../src/main/java/org/example/todobackend/module/leaderboard/config/LeaderboardExecutorConfig.java)
+- [LeaderboardSchedulerConfig.java](../src/main/java/org/example/todobackend/module/leaderboard/config/LeaderboardSchedulerConfig.java)
 
 ## 7. 配置
 
 ```yaml
 app:
+  scheduling:
+    lock:
+      environment: ${SCHEDULER_LOCK_ENVIRONMENT:${spring.application.name:todo-backend}}
   leaderboard:
     refresh-interval-ms: ${LEADERBOARD_REFRESH_INTERVAL_MS:20000}
     initial-delay-ms: ${LEADERBOARD_INITIAL_DELAY_MS:0}
 ```
 
-Redisson 复用 `spring.data.redis` 的 host/port/password/database/timeout 配置。
+ShedLock 使用 Redis，键格式为 `shedlock:<environment>:<lockName>`。多套环境共用同一 Redis 时，必须通过 `SCHEDULER_LOCK_ENVIRONMENT` 区分。
 
 ## 8. 测试
 
@@ -126,10 +131,12 @@ Redisson 复用 `spring.data.redis` 的 host/port/password/database/timeout 配�
 | --- | --- |
 | `LeaderboardWindowTest` | 上海日/周边界、UTC 转换、标签、非法周期 |
 | `LeaderboardServiceImplTest` | 前 10、当前用户、上一名、空缓存、元数据缺失、503、无 Redis 写 |
-| `LeaderboardRefreshServiceImplTest` | 全量写入、TTL、Lua 替换、空榜清理、锁占用、数据库失败、元数据缺失 |
-| `LeaderboardRefreshSchedulerTest` | 日/周独立提交、同榜跳过、拒绝复位 |
+| `LeaderboardRefreshServiceImplTest` | 全量写入、TTL、Lua 替换、空榜清理、数据库失败、元数据缺失 |
+| `LeaderboardRefreshSchedulerTest` | 日/周独立执行、单榜失败隔离 |
+| `ScheduledTaskAnnotationsTest` | 所有 `@Scheduled` 方法均绑定专属 scheduler 且配置唯一 ShedLock 锁 |
+| `SchedulingConfigTest` | ShedLock 代理生效、专属 scheduler Bean 可被 `@Scheduled` 解析、锁获取成功才执行 / 锁占用时跳过 |
 | `LeaderboardApiWebMvcTest` | 401/422/503、默认 daily、周榜、完整响应、省略字段 |
 
-真实 MySQL + Redis + Redisson + 本机 jar 冒烟覆盖：14 人生成、前 10、当前第 14 名及上一名、周榜、TTL、读接口无写入、锁释放、测试数据清理。
+真实 MySQL + Redis + 本机 jar 冒烟覆盖：14 人生成、前 10、当前第 14 名及上一名、周榜、TTL、读接口无写入、测试数据清理。
 
 集成测试默认跳过；Testcontainers 需要 Docker，Redis 需单独可用。

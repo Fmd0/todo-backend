@@ -1,77 +1,53 @@
 package org.example.todobackend.module.leaderboard.scheduler;
 
 import lombok.extern.slf4j.Slf4j;
-import org.example.todobackend.module.leaderboard.service.LeaderboardPeriod;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.example.todobackend.module.leaderboard.service.LeaderboardRefreshService;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.TaskExecutor;
-import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 日榜、周榜独立定时触发器。
  *
- * <p>调度线程只负责提交任务；数据库聚合与 Redis 写入在专属线程池中执行。
- * 每个榜单上一轮未完成时跳过本轮。</p>
+ * <p>两个任务分别在专属单线程 TaskScheduler 中直接执行刷新，固定延迟保证同一实例上一轮结束后才进入下一轮；
+ * ShedLock 保证多实例部署时同一榜单同一时刻只有一个实例刷新。刷新失败被捕获，不影响另一个榜单。</p>
  */
 @Slf4j
 @Component
 public class LeaderboardRefreshScheduler {
 
+    private static final String LOCK_AT_MOST_FOR = "PT5M";
+    private static final String LOCK_AT_LEAST_FOR = "PT5S";
+
     private final LeaderboardRefreshService refreshService;
-    private final TaskExecutor executor;
-    private final AtomicBoolean dailyRunning = new AtomicBoolean(false);
-    private final AtomicBoolean weeklyRunning = new AtomicBoolean(false);
 
-    public LeaderboardRefreshScheduler(
-            LeaderboardRefreshService refreshService,
-            @Qualifier("leaderboardExecutor") TaskExecutor executor) {
+    public LeaderboardRefreshScheduler(LeaderboardRefreshService refreshService) {
         this.refreshService = refreshService;
-        this.executor = executor;
     }
 
-    @Scheduled(fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
+    @Scheduled(scheduler = "leaderboardDailyTaskScheduler",
+            fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
             initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
-    public void scheduleDaily() {
-        submit(LeaderboardPeriod.DAILY, dailyRunning);
-    }
-
-    @Scheduled(fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
-            initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
-    public void scheduleWeekly() {
-        submit(LeaderboardPeriod.WEEKLY, weeklyRunning);
-    }
-
-    private void submit(LeaderboardPeriod period, AtomicBoolean running) {
-        if (!running.compareAndSet(false, true)) {
-            log.debug("leaderboard refresh skipped, previous run still active, period={}", period.value());
-            return;
-        }
+    @SchedulerLock(name = "leaderboard-refresh-daily", lockAtMostFor = LOCK_AT_MOST_FOR,
+            lockAtLeastFor = LOCK_AT_LEAST_FOR)
+    public void refreshDaily() {
         try {
-            executor.execute(() -> run(period, running));
-        } catch (TaskRejectedException exception) {
-            running.set(false);
-            log.warn("leaderboard refresh rejected by executor, period={}", period.value());
-        } catch (RuntimeException exception) {
-            running.set(false);
-            log.warn("leaderboard refresh submit failed, period={}", period.value(), exception);
-        }
-    }
-
-    private void run(LeaderboardPeriod period, AtomicBoolean running) {
-        try {
-            if (period == LeaderboardPeriod.DAILY) {
-                refreshService.refreshDaily();
-            } else {
-                refreshService.refreshWeekly();
-            }
+            refreshService.refreshDaily();
         } catch (Exception exception) {
-            log.error("leaderboard refresh task failed, period={}", period.value(), exception);
-        } finally {
-            running.set(false);
+            log.error("leaderboard daily refresh failed", exception);
+        }
+    }
+
+    @Scheduled(scheduler = "leaderboardWeeklyTaskScheduler",
+            fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
+            initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
+    @SchedulerLock(name = "leaderboard-refresh-weekly", lockAtMostFor = LOCK_AT_MOST_FOR,
+            lockAtLeastFor = LOCK_AT_LEAST_FOR)
+    public void refreshWeekly() {
+        try {
+            refreshService.refreshWeekly();
+        } catch (Exception exception) {
+            log.error("leaderboard weekly refresh failed", exception);
         }
     }
 }

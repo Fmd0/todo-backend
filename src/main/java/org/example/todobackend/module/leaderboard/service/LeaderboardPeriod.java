@@ -11,17 +11,15 @@ import java.util.Map;
  */
 public enum LeaderboardPeriod {
 
-    DAILY("daily", "leaderboard:daily", "leaderboard:refresh:daily:lock"),
-    WEEKLY("weekly", "leaderboard:weekly", "leaderboard:refresh:weekly:lock");
+    DAILY("daily", "leaderboard:daily"),
+    WEEKLY("weekly", "leaderboard:weekly");
 
     private final String value;
     private final String keyPrefix;
-    private final String lockKey;
 
-    LeaderboardPeriod(String value, String keyPrefix, String lockKey) {
+    LeaderboardPeriod(String value, String keyPrefix) {
         this.value = value;
         this.keyPrefix = keyPrefix;
-        this.lockKey = lockKey;
     }
 
     public String value() {
@@ -34,10 +32,6 @@ public enum LeaderboardPeriod {
 
     public String metaKey(String suffix) {
         return keyPrefix + ":meta:" + suffix;
-    }
-
-    public String lockKey() {
-        return lockKey;
     }
 
     public static LeaderboardPeriod parse(String raw) {

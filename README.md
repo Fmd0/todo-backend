@@ -1,84 +1,48 @@
-# todo-backend
+# 任务清单 + 专注计时
 
-基于 Spring Boot 3.3.5、MyBatis-Plus、MySQL 与 Flyway 的待办应用后端。当前已实现「用户」「任务」「积分商城」「专注模式」「排行榜」模块：用户注册、登录、当前用户资料、JWT 访问令牌，登录用户任务的创建/按日期查询/全量更新/删除，商城概况、礼品兑换与兑换记录，任务/自由专注的开始、当前活跃会话查询、心跳、暂停、继续、终止、完成和心跳超时自动暂停，日榜/周榜排行榜、当前用户排名与 Redis 缓存刷新，以及个人周专注统计、连续专注天数、专注奖励 outbox/Kafka 消费和积分自动入账。
+把一天的任务按时间段排好，用专注计时逐个完成，再用专注时长参与排行榜、赚积分兑换礼品。
 
-## 已实现接口
+## 功能
 
-| 方法 | 路径 | 用途 | 认证 | 成功状态 |
-| --- | --- | --- | --- | --- |
-| `POST` | `/api/auth/register` | 注册并登录 | 否 | `201` |
-| `POST` | `/api/auth/login` | 登录 | 否 | `200` |
-| `GET` | `/api/users/me` | 获取当前用户信息 | 是 | `200` |
-| `PATCH` | `/api/users/me` | 更新当前用户昵称/头像 | 是 | `200` |
-| `GET` | `/api/tasks?date=YYYY-MM-DD` | 查询当前用户某日任务 | 是 | `200` |
-| `POST` | `/api/tasks` | 新增当前用户任务 | 是 | `201` |
-| `PUT` | `/api/tasks/{id}` | 全量更新当前用户任务 | 是 | `200` |
-| `DELETE` | `/api/tasks/{id}` | 物理删除当前用户任务 | 是 | `204` |
-| `GET` | `/api/mall/overview` | 获取商城概况与礼品 | 是 | `200` |
-| `POST` | `/api/mall/items/{itemId}/redemptions` | 兑换礼品 | 是 | `201` |
-| `GET` | `/api/mall/redemptions` | 查看当前用户兑换记录 | 是 | `200` |
-| `POST` | `/api/focus-sessions/start` | 开始任务/自由专注 | 是 | `201` |
-| `GET` | `/api/focus-sessions/active` | 获取当前活跃会话 | 是 | `200` |
-| `POST` | `/api/focus-sessions/{id}/heartbeat` | 心跳结算 | 是 | `200` |
-| `POST` | `/api/focus-sessions/{id}/pause` | 暂停 | 是 | `200` |
-| `POST` | `/api/focus-sessions/{id}/resume` | 继续 | 是 | `200` |
-| `POST` | `/api/focus-sessions/{id}/terminate` | 终止 | 是 | `200` |
-| `POST` | `/api/focus-sessions/{id}/complete` | 完成 | 是 | `200` |
-| `GET` | `/api/leaderboard?period=daily` | 获取当前日榜/周榜 | 是 | `200` |
-| `GET` | `/api/users/me/focus-stats/weekly` | 当前自然周每日专注统计 | 是 | `200` |
-| `GET` | `/api/users/me/focus-streak` | 有效连续专注天数 | 是 | `200` |
+应用有 5 个主要页面：**任务清单、专注计时、排行榜、积分商城、个人中心**，通过底部导航切换。未登录也能使用清单，其余四个页面需要登录。整体流程是：先在清单里安排任务，再进入专注模式计时完成，最后用专注时长参与排名、赚取积分。
 
-认证使用 `Authorization: Bearer <accessToken>`。令牌有效期 7 天，本期不提供登出、刷新令牌或令牌撤销接口。
+### 任务清单
 
-## 环境要求
+- **按天安排**：每天一张清单，用顶部一周日期条或月历切换日期；登录后任务会自动保存，每条任务只属于一个日期。
+- **按时间段整理**：任务分「随时、上午、下午、晚上」四组，完成的任务进入「完成」组；每组显示数量，可以收起或展开，空分组也能直接新建。
+- **新增与编辑**：输入名称、选好时间段即可创建；详细信息里还能设置日期、预计时长、备注和图标，图标会根据标题自动推荐。
+- **任务卡片与专注入口**：卡片显示图标、名称和预计时长，已开始专注的还会显示已专注时间；点右侧播放按钮可开始专注，外圈显示任务进度。
+- **完成与删除**：专注累计达到预计时长后任务自动完成并移入「完成」组，已完成任务只能查看；未完成任务可编辑或删除，删除前会确认。
 
-- JDK 17（当前构建基线；升级到 JDK 21 需同步 `pom.xml`、CI 与文档）
-- Maven 3.9+
-- MySQL 8.0+，字符集 `utf8mb4`
-- Redis 7.x（专注超时扫描/排行榜/outbox 的分布式锁与缓存；未启动时读接口按模块返回 503）
-- Kafka 3.7+（`localhost:9092`，topic `focus.settled`，consumer group `focus-reward-consumer`）
-- Docker（可选，用于启动本地 MySQL/Redis，以及运行 Testcontainers 集成测试）
+### 专注计时
 
-> 国内网络建议配置 Maven 国内镜像，避免依赖下载卡住。示例见 [docs/maven-settings.example.xml](docs/maven-settings.example.xml)。下载缺失依赖可用 `mvn -s docs/maven-settings.example.xml -Dmaven.repo.local=.m2/repository ...`；若缓存原本来自 Maven Central，直接用 `mvn -o`，不要混用不同 settings。
+- **两种模式**：自由专注自己定一个时长；任务专注从任务卡片进入，专注时间会算到任务上。
+- **选择时长**：在圆环上点击或拖动，选择 1–60 分钟，点「开始」即可计时。
+- **专注过程**：页面显示当前任务、开始与结束时间、剩余倒计时和进度环；随时可以暂停、继续，或确认后结束。
+- **离开与恢复**：通过底部导航离开会先确认并自动暂停；刷新或回来后会接着显示刚才的进度，不用重新计时。
+- **完成与结算**：倒计时结束自动结算；任务累计达到预计时长会弹出完成提示，确认后撒礼花，没完成的时间也会保留。
 
-## 快速启动
+### 排行榜
 
-1. 准备数据库环境变量。`JWT_SECRET` 必须提供，且不少于 32 字节：
+- **日榜与周榜**：切换查看今天和本周的专注排名，按累计专注时长从高到低排序。
+- **前三名**：用领奖台展示冠亚季军，配金、银、铜牌和更大的头像。
+- **前十名与我**：列出第 4–10 名；自己的名字标「我」并高亮，另有排名卡显示名次、时长和与上一名的差距。
+- **榜单状态**：显示参与人数和周期；没人上榜、加载失败都有提示，停留页面会自动刷新。
 
-```bash
-cp .env.example .env
-# 修改 .env 中的本地数据库密码
-```
+### 积分商城
 
-应用会尝试从**项目根目录**的 `.env` 按 properties 格式读取配置（`spring.config.import=optional:file:.env[.properties]`），因此 IDEA 直接 Debug 也可以。系统环境变量优先级高于 `.env`；生产环境不要依赖 `.env`。
+- **积分概况**：显示当前余额、今天和本周获得的积分，并提供「去专注」入口；每专注 1 秒获得 10 积分，结束后自动入账。
+- **礼品列表**：双列展示插画、名称、说明和所需积分，部分带「限量」「新品」角标。
+- **兑换流程**：积分不足时按钮置灰；点兑换会二次确认并显示兑换后余额，成功后余额和记录立即更新。
+- **兑换记录**：已兑换的礼品会出现在个人中心的「我的礼品」里，加载失败可以重试。
 
-也可以用 shell 导出变量：
+### 个人中心
 
-```bash
-export JWT_SECRET="$(openssl rand -base64 48)"
-export DB_URL="jdbc:mysql://127.0.0.1:3306/todo_backend?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&useSSL=false&allowPublicKeyRetrieval=true"
-export DB_USERNAME=todo
-export DB_PASSWORD="替换为 .env 中的 MYSQL_PASSWORD"
-```
-
-> IDEA 的 Debug 工作目录默认是项目根目录；如果改过 Working directory，需要把 `.env` 放到该目录，或直接在 Run Configuration 的 Environment variables 中配置 `JWT_SECRET` 等变量。
-
-2. 启动 MySQL（或使用本机已有 MySQL）：
-
-```bash
-docker compose up -d mysql
-```
-
-3. 启动应用：
-
-```bash
-mvn spring-boot:run
-# 或
-mvn -B clean package -DskipTests
-java -jar target/todo-backend-0.0.1-SNAPSHOT.jar
-```
-
-Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可通过 `SERVER_PORT` 修改。
+- **个人资料**：显示头像和昵称，可以修改昵称并从 8 个预置头像中选择。
+- **个人数据**：展示累计专注、连续专注天数和已兑换数量；其中累计专注目前是固定展示值。
+- **本周专注**：用柱状图展示周一到周日的专注时长和本周总时长，并自动和上周对比。
+- **我的礼品**：列出已兑换礼品的名称、兑换日期和消耗积分；没有记录时可以直接去商城。
+- **退出登录**：退出前会确认；有正在进行的专注会先结束，然后回到访客状态。
 
 ## 配置项
 
@@ -91,13 +55,14 @@ Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可
 | `DB_PASSWORD` | 否 | 空 | 数据库密码 |
 | `SERVER_PORT` | 否 | `8080` | HTTP 端口 |
 | `CORS_ALLOWED_ORIGINS` | 否 | `http://localhost:5173,http://127.0.0.1:5173` | 允许的前端来源，逗号分隔 |
-| `REDIS_HOST` | 否 | `127.0.0.1` | Redis 地址（超时扫描锁） |
+| `REDIS_HOST` | 否 | `127.0.0.1` | Redis 地址（ShedLock 与排行榜缓存） |
 | `REDIS_PORT` | 否 | `6379` | Redis 端口 |
 | `REDIS_PASSWORD` | 否 | 空 | Redis 密码 |
 | `FOCUS_TIMEOUT_SCAN_ENABLED` | 否 | `true` | 是否开启心跳超时扫描 |
 | `FOCUS_TIMEOUT_SCAN_INTERVAL_MS` | 否 | `10000` | 扫描间隔（毫秒） |
 | `LEADERBOARD_REFRESH_INTERVAL_MS` | 否 | `20000` | 排行榜刷新间隔（毫秒） |
 | `LEADERBOARD_INITIAL_DELAY_MS` | 否 | `0` | 排行榜启动初始延迟（毫秒） |
+| `SCHEDULER_LOCK_ENVIRONMENT` | 否 | `todo-backend` | ShedLock 定时任务锁的 Redis 环境前缀；多环境共用 Redis 时必须区分 |
 | `KAFKA_BOOTSTRAP_SERVERS` | 否 | `localhost:9092` | Kafka 地址 |
 | `FOCUS_OUTBOX_ENABLED` | 否 | `true` | 是否开启专注奖励 outbox 发布 |
 | `FOCUS_KAFKA_TOPIC` | 否 | `focus.settled` | 专注结算事件 topic |
@@ -105,37 +70,13 @@ Flyway 会在启动时自动创建 `users` 表。接口默认监听 `8080`，可
 
 不要把真实密钥或数据库密码写入 `application.yml` 并提交。
 
-## 测试
-
-```bash
-# 单元测试 + WebMvc 测试；不需要数据库和 Docker
-mvn -B clean verify
-
-# Testcontainers 全链路测试；需要 Docker，首次会拉取 mysql:8.4
-RUN_INTEGRATION_TESTS=true mvn -B test -Dtest=UserApiIntegrationTest,TaskApiIntegrationTest,MallApiIntegrationTest,FocusApiIntegrationTest
-```
-
-集成测试默认跳过，避免没有 Docker 的环境构建失败。
-
-> 测试数据规范：不要在共享数据库中执行删库、删表、清表或删除既有数据的操作。只插入带 `it_`/`test_` 前缀和随机后缀的测试数据，测试结束后按主键精确删除本次新增数据；优先使用 Testcontainers 临时数据库。
-
 ## 文档与接口调试
 
 - 用户模块接口、表结构、安全约束与实现决策：[docs/user-module.md](docs/user-module.md)
 - 任务模块接口、表结构、隔离规则与实现决策：[docs/task-module.md](docs/task-module.md)
 - 积分商城接口、积分流水与兑换快照：[docs/mall-module.md](docs/mall-module.md)
 - 专注模式状态机、锁顺序、自动暂停与活跃会话查询：[docs/focus-module.md](docs/focus-module.md)
-- 排行榜统计口径、Redis 缓存、Redisson 锁与刷新任务：[docs/leaderboard-module.md](docs/leaderboard-module.md)
+- 排行榜统计口径、Redis 缓存、ShedLock 与刷新任务：[docs/leaderboard-module.md](docs/leaderboard-module.md)
 - 个人周统计、连续天数、奖励 outbox 与 Kafka 消费：[docs/focus-rewards-module.md](docs/focus-rewards-module.md)
 - Swagger UI：`http://localhost:8080/swagger-ui.html`
 - OpenAPI JSON：`http://localhost:8080/v3/api-docs`
-
-## 常用命令
-
-```bash
-mvn -B clean compile
-mvn -B clean verify
-mvn -B clean package -DskipTests
-docker compose up -d mysql redis
-docker compose down
-```

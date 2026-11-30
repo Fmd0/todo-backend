@@ -1,7 +1,6 @@
 package org.example.todobackend.module.focus.scheduler;
 
 import org.example.todobackend.module.focus.mapper.FocusSessionMapper;
-import org.example.todobackend.module.focus.redis.FocusRedisLock;
 import org.example.todobackend.module.focus.service.FocusTimeoutService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -30,8 +30,6 @@ class FocusTimeoutScannerTest {
     private FocusSessionMapper focusSessionMapper;
     @Mock
     private FocusTimeoutService focusTimeoutService;
-    @Mock
-    private FocusRedisLock focusRedisLock;
 
     private FocusTimeoutScanner scanner;
 
@@ -40,24 +38,11 @@ class FocusTimeoutScannerTest {
         scanner = new FocusTimeoutScanner(
                 focusSessionMapper,
                 focusTimeoutService,
-                focusRedisLock,
                 Clock.fixed(Instant.parse("2026-11-27T05:00:00Z"), ZoneOffset.UTC));
     }
 
     @Test
-    void skipsRoundWhenLockNotAcquired() {
-        when(focusRedisLock.tryLock(anyString(), anyString(), any())).thenReturn(false);
-
-        scanner.scan();
-
-        verify(focusSessionMapper, never()).selectTimedOutSessionIds(any(), anyInt());
-        verify(focusTimeoutService, never()).pauseIfStale(anyString(), any());
-        verify(focusRedisLock, never()).unlock(anyString(), anyString());
-    }
-
-    @Test
-    void processesEachCandidateAndAlwaysReleasesLock() {
-        when(focusRedisLock.tryLock(anyString(), anyString(), any())).thenReturn(true);
+    void processesEachCandidate() {
         when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
                 .thenReturn(List.of("session-1", "session-2"));
         when(focusTimeoutService.pauseIfStale(anyString(), any())).thenReturn(true);
@@ -65,12 +50,10 @@ class FocusTimeoutScannerTest {
         scanner.scan();
 
         verify(focusTimeoutService, times(2)).pauseIfStale(anyString(), any());
-        verify(focusRedisLock).unlock(anyString(), anyString());
     }
 
     @Test
     void oneFailedSessionDoesNotStopTheRound() {
-        when(focusRedisLock.tryLock(anyString(), anyString(), any())).thenReturn(true);
         when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
                 .thenReturn(List.of("session-1", "session-2"));
         when(focusTimeoutService.pauseIfStale(eq("session-1"), any()))
@@ -80,6 +63,15 @@ class FocusTimeoutScannerTest {
         scanner.scan();
 
         verify(focusTimeoutService).pauseIfStale(eq("session-2"), any());
-        verify(focusRedisLock).unlock(anyString(), anyString());
+    }
+
+    @Test
+    void scanFailureDoesNotPropagate() {
+        when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
+                .thenThrow(new RuntimeException("db down"));
+
+        assertDoesNotThrow(scanner::scan);
+
+        verify(focusTimeoutService, never()).pauseIfStale(anyString(), any());
     }
 }

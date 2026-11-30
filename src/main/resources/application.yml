@@ -80,6 +80,10 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  scheduling:
+    lock:
+      # ShedLock 的 Redis 键前缀环境；多套环境共用同一 Redis 时必须区分。
+      environment: ${SCHEDULER_LOCK_ENVIRONMENT:${spring.application.name:todo-backend}}
   leaderboard:
     refresh-interval-ms: ${LEADERBOARD_REFRESH_INTERVAL_MS:20000}
     initial-delay-ms: ${LEADERBOARD_INITIAL_DELAY_MS:0}

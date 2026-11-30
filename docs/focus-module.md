@@ -107,7 +107,7 @@
 - 每条会话独立事务：锁定会话、重新校验 `running` 且仍超阈值、置 `paused`、`pause_started_at = now`。
 - **不结算、不更新任务、不设置 `ended_at`/`end_reason`、不删除活跃指针**；`accumulated_seconds`、任务 `focused_seconds`/`completed`/`updated_at` 停留在最后一次心跳结算结果。
 - 自动暂停后的会话仍是活跃会话：活跃查询返回它，可 `resume`、`terminate`，也可被新的 `start` 按 `new_session` 终止。
-- 扫描使用 Redis 固定锁 `focus:timeout:scan`，TTL 60 秒，持有者 token 校验释放；Redis 不可用时跳过本轮。数据库更新仍带 `status = running` 条件保证幂等。
+- 多实例互斥由调度入口的 ShedLock 负责；数据库更新仍带 `status = running` 条件保证幂等。
 
 ## 6. 数据库
 
@@ -134,8 +134,8 @@
 - [FocusServiceImpl.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusServiceImpl.java)
 - [FocusSessionUtils.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusSessionUtils.java)
 - [FocusTimeoutScanner.java](../src/main/java/org/example/todobackend/module/focus/scheduler/FocusTimeoutScanner.java)
+- [FocusSchedulerConfig.java](../src/main/java/org/example/todobackend/module/focus/config/FocusSchedulerConfig.java)
 - [FocusTimeoutServiceImpl.java](../src/main/java/org/example/todobackend/module/focus/service/impl/FocusTimeoutServiceImpl.java)
-- [FocusRedisLock.java](../src/main/java/org/example/todobackend/module/focus/redis/FocusRedisLock.java)
 - [ActiveFocusResponse.java](../src/main/java/org/example/todobackend/module/focus/dto/ActiveFocusResponse.java)
 - [FocusTaskSummary.java](../src/main/java/org/example/todobackend/module/task/dto/FocusTaskSummary.java)
 - [TaskService.java](../src/main/java/org/example/todobackend/module/task/service/TaskService.java)（`settleFocus` / `findFocusTask` / `findFocusTaskSummary`）
@@ -156,7 +156,9 @@ app:
       interval-ms: ${FOCUS_TIMEOUT_SCAN_INTERVAL_MS:10000}
 ```
 
-- 未配置 Redis 时应用仍可启动；扫描获取锁失败会跳过本轮，其他接口不受影响。
+- Redis 不可用时 ShedLock 获取失败，扫描跳过本轮；应用仍可启动，其他接口不受影响。
+- 扫描方法通过 `@Scheduled(scheduler = "focusTimeoutTaskScheduler")` 在专属单线程池执行，线程名前缀 `focus-timeout-`。
+- `@SchedulerLock(name = "focus-timeout-scan", lockAtMostFor = 2m, lockAtLeastFor = 5s)` 保证多实例同一时刻只有一个扫描，且 5 秒内不重复扫描；数据库条件更新继续兜底幂等。
 - 测试 profile 默认关闭定时扫描，由单元测试直接调用自动暂停服务。
 
 ## 9. 测试
@@ -165,7 +167,8 @@ app:
 | --- | --- |
 | `FocusServiceTest` | 开始、旧会话替换、心跳、暂停、继续、终止、完成容差、任务缺失、终态幂等、活跃查询 |
 | `FocusTimeoutServiceTest` | 20 秒阈值、paused 不扫描、终态/不存在跳过、置 paused 且不结算 |
-| `FocusTimeoutScannerTest` | Redis 锁未获取跳过、逐会话处理、单条失败不影响其他、释放锁 |
+| `FocusTimeoutScannerTest` | 逐会话处理、单条失败不影响其他、扫描异常不外抛 |
+| `ScheduledTaskAnnotationsTest` | 超时扫描等定时任务必须绑定专属 scheduler 并配置唯一 ShedLock 锁 |
 | `FocusApiWebMvcTest` | 七个接口状态码、JSON 字段、401/404/409/422、活跃查询空态/任务摘要、内部字段不返回 |
 | `FocusApiIntegrationTest` | Testcontainers + MySQL：任务结算、暂停/继续、任务删除、用户隔离、自动暂停、活跃查询 |
 

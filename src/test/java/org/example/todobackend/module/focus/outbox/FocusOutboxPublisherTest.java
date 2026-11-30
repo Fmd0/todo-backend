@@ -1,7 +1,6 @@
 package org.example.todobackend.module.focus.outbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.example.todobackend.infrastructure.redis.RedissonClientProvider;
 import org.example.todobackend.module.focus.entity.FocusOutbox;
 import org.example.todobackend.module.focus.mapper.FocusOutboxMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,8 +9,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.redisson.api.RLock;
-import org.redisson.api.RedissonClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 
@@ -21,7 +18,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,31 +38,21 @@ class FocusOutboxPublisherTest {
     private FocusOutboxMapper focusOutboxMapper;
     @Mock
     private KafkaTemplate<String, String> kafkaTemplate;
-    @Mock
-    private RedissonClientProvider redissonClientProvider;
-    @Mock
-    private RedissonClient redissonClient;
-    @Mock
-    private RLock lock;
 
     private FocusOutboxPublisher publisher;
 
     @BeforeEach
     void setUp() {
         publisher = new FocusOutboxPublisher(focusOutboxMapper, kafkaTemplate,
-                new ObjectMapper().findAndRegisterModules(), redissonClientProvider,
+                new ObjectMapper().findAndRegisterModules(),
                 Clock.fixed(Instant.parse("2026-11-27T14:00:00Z"), ZoneOffset.UTC),
                 "focus.settled");
     }
 
     @Test
-    void sendsPendingEventsAndMarksThemSent() throws Exception {
+    void sendsPendingEventsAndMarksThemSent() {
         FocusOutbox first = event("event-1", "session-1", 10);
         FocusOutbox second = event("event-2", "session-2", 20);
-        when(redissonClientProvider.get()).thenReturn(redissonClient);
-        when(redissonClient.getLock("focus:outbox:publish:lock")).thenReturn(lock);
-        when(lock.tryLock(0, 120, TimeUnit.SECONDS)).thenReturn(true);
-        when(lock.isHeldByCurrentThread()).thenReturn(true);
         when(focusOutboxMapper.selectPending(100)).thenReturn(List.of(first, second));
         CompletableFuture<SendResult<String, String>> sent =
                 CompletableFuture.completedFuture(null);
@@ -83,17 +69,13 @@ class FocusOutboxPublisherTest {
                 .contains("\"eventId\":\"event-1\"")
                 .contains("\"deltaSeconds\":10");
         verify(focusOutboxMapper, times(2)).markSent(anyString(), any(LocalDateTime.class));
-        verify(lock).unlock();
+        verify(focusOutboxMapper).deleteSentBefore(any(LocalDateTime.class));
     }
 
     @Test
-    void failedSendIncrementsAttemptsAndStopsBatch() throws Exception {
+    void failedSendIncrementsAttemptsAndStopsBatch() {
         FocusOutbox first = event("event-1", "session-1", 10);
         FocusOutbox second = event("event-2", "session-2", 20);
-        when(redissonClientProvider.get()).thenReturn(redissonClient);
-        when(redissonClient.getLock("focus:outbox:publish:lock")).thenReturn(lock);
-        when(lock.tryLock(0, 120, TimeUnit.SECONDS)).thenReturn(true);
-        when(lock.isHeldByCurrentThread()).thenReturn(true);
         when(focusOutboxMapper.selectPending(100)).thenReturn(List.of(first, second));
         CompletableFuture<SendResult<String, String>> failed =
                 CompletableFuture.failedFuture(new RuntimeException("kafka down"));
@@ -105,20 +87,7 @@ class FocusOutboxPublisherTest {
         verify(kafkaTemplate, times(1)).send(anyString(), anyString(), anyString());
         verify(focusOutboxMapper).incrementAttempts("event-1");
         verify(focusOutboxMapper, never()).incrementAttempts("event-2");
-        verify(lock).unlock();
-    }
-
-    @Test
-    void busyLockSkipsScan() throws Exception {
-        when(redissonClientProvider.get()).thenReturn(redissonClient);
-        when(redissonClient.getLock("focus:outbox:publish:lock")).thenReturn(lock);
-        when(lock.tryLock(0, 120, TimeUnit.SECONDS)).thenReturn(false);
-
-        publisher.publish();
-
-        verify(focusOutboxMapper, never()).selectPending(any(Integer.class));
-        verify(kafkaTemplate, never()).send(anyString(), anyString(), anyString());
-        verify(lock, never()).unlock();
+        verify(focusOutboxMapper, never()).deleteSentBefore(any(LocalDateTime.class));
     }
 
     private FocusOutbox event(String eventId, String sessionId, int delta) {

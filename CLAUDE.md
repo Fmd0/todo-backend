@@ -27,8 +27,8 @@
 | MySQL | 8.0+ | 字符集 `utf8mb4`，驱动 `com.mysql.cj.jdbc.Driver` |
 | HikariCP | 5.x | 默认连接池 |
 | Flyway | 10.x | 数据库版本管理，禁止手工改表 |
-| Redis | 7.x | 按模块需要用于缓存/限流；无状态 JWT 不依赖 Redis |
-| Redisson | 3.34.0 | 排行榜/专注 outbox 分布式锁 |
+| Redis | 7.x | 缓存与 ShedLock 分布式锁；无状态 JWT 不依赖 Redis |
+| ShedLock | 5.16.0 | 定时任务分布式互斥（Redis Provider） |
 | Spring Kafka | 3.2.x | 专注奖励 outbox 发布与消费 |
 | JJWT | 0.12.6 | |
 | MapStruct | 1.6.3 | Entity ↔ DTO 转换 |
@@ -402,9 +402,9 @@ com.example.<app>
 
 积分商城不新增 `users.points` 或 `user_points` 余额表，积分余额、今日/本周获得均从 `point_transactions` 汇总；`point_transactions` 只追加。兑换和专注奖励等同一用户的积分写入必须串行化，兑换记录保存礼品快照。商城不提供管理员接口、礼品写接口或积分调整接口；礼品由管理员直接写 `mall_items`。
 
-专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描只把 `running` 会话自动置为 `paused`（保留活跃指针，不结算、不更新任务），使用 Redis 分布式锁，但数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
+专注模块只通过 `TaskService` 更新任务的 `focused_seconds`、`completed`、`updated_at`，不通过任务 HTTP 接口写入；锁顺序固定为 `用户 → 会话 → 任务 → 活跃指针`。心跳超时扫描只把 `running` 会话自动置为 `paused`（保留活跃指针，不结算、不更新任务），定时任务使用 ShedLock 保证多实例调度互斥，数据库条件更新独立保证幂等。后续专注统计、排行榜等模块不放入 `users`、`tasks` 或 `mall_items` 表。
 
-排行榜读接口只从 Redis 读取排名与昵称/头像，不访问数据库；日榜、周榜使用独立 Redisson 锁和专属线程池刷新，先写临时 key 再用 Lua 原子替换正式 key。排行榜只新增 `focus_sessions(started_at, user_id)` 索引，不新增排行榜表。
+排行榜读接口只从 Redis 读取排名与昵称/头像，不访问数据库；日榜、周榜使用独立专属线程池和 ShedLock 刷新，先写临时 key 再用 Lua 原子替换正式 key。排行榜只新增 `focus_sessions(started_at, user_id)` 索引，不新增排行榜表。
 
 专注奖励采用事务性 outbox：专注结算事务只写 `focus_outbox`，独立 `focusOutboxTaskScheduler` 发布到 Kafka，消费者按 `source_event_id` 幂等写入积分流水、`user_focus_daily`、`user_focus_streaks`。Kafka 不进入专注数据库事务；连续天数按 `Asia/Shanghai` 自然日和每日 120 秒达标计算。
 
