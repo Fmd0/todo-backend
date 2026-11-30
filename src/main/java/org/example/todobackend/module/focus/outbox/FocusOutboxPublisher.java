@@ -23,23 +23,25 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "app.focus.outbox", name = "enabled",
-        havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.focus.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FocusOutboxPublisher {
 
     private static final int BATCH_SIZE = 100;
+
     private static final long SEND_TIMEOUT_SECONDS = 5L;
 
     private final FocusOutboxMapper focusOutboxMapper;
+
     private final KafkaTemplate<String, String> kafkaTemplate;
+
     private final ObjectMapper objectMapper;
+
     private final Clock clock;
+
     private final String topic;
 
-    public FocusOutboxPublisher(FocusOutboxMapper focusOutboxMapper,
-                                KafkaTemplate<String, String> kafkaTemplate,
-                                ObjectMapper objectMapper,
-                                Clock clock,
+    public FocusOutboxPublisher(FocusOutboxMapper focusOutboxMapper, KafkaTemplate<String, String> kafkaTemplate,
+                                ObjectMapper objectMapper, Clock clock,
                                 @Value("${app.focus.kafka.topic:focus.settled}") String topic) {
         this.focusOutboxMapper = focusOutboxMapper;
         this.kafkaTemplate = kafkaTemplate;
@@ -64,26 +66,20 @@ public class FocusOutboxPublisher {
 
     private void publishOne(FocusOutbox event) {
         try {
-            FocusSettledEvent payload = new FocusSettledEvent(
-                    1,
-                    event.getEventId(),
-                    event.getSessionId(),
-                    event.getUserId(),
-                    event.getTaskId(),
-                    event.getDeltaSeconds(),
-                    event.getAccumulatedSeconds(),
-                    event.getCause(),
-                    event.getSettledAt().toInstant(ZoneOffset.UTC));
+            FocusSettledEvent payload = new FocusSettledEvent(1, event.getEventId(), event.getSessionId(),
+                                                              event.getUserId(), event.getTaskId(),
+                                                              event.getDeltaSeconds(), event.getAccumulatedSeconds(),
+                                                              event.getCause(),
+                                                              event.getSettledAt().toInstant(ZoneOffset.UTC));
             String json = objectMapper.writeValueAsString(payload);
-            kafkaTemplate.send(topic, event.getUserId(), json)
-                    .get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            kafkaTemplate.send(topic, event.getUserId(), json).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (focusOutboxMapper.markSent(event.getEventId(), now()) != 1) {
                 log.warn("focus outbox mark sent affected no rows, eventId={}", event.getEventId());
             }
         } catch (Exception exception) {
             focusOutboxMapper.incrementAttempts(event.getEventId());
-            log.error("focus outbox send failed, eventId={}, userId={}",
-                    event.getEventId(), event.getUserId(), exception);
+            log.error("focus outbox send failed, eventId={}, userId={}", event.getEventId(), event.getUserId(),
+                      exception);
             throw new IllegalStateException("focus outbox send failed", exception);
         }
     }

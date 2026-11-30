@@ -5,12 +5,8 @@ package org.example.todobackend.module.focus.outbox;
  */
 public enum FocusOutboxCause {
 
-    HEARTBEAT("heartbeat"),
-    PAUSE("pause"),
-    COMPLETE("complete"),
-    TERMINATE("terminate"),
-    START_REPLACED("start_replaced"),
-    TASK_DELETED("task_deleted");
+    HEARTBEAT("heartbeat"), PAUSE("pause"), COMPLETE("complete"), TERMINATE("terminate"), START_REPLACED(
+        "start_replaced"), TASK_DELETED("task_deleted");
 
     private final String value;
 

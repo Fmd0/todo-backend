@@ -15,13 +15,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "RegisterRequest", description = "注册请求")
 public record RegisterRequest(
 
-        @Schema(description = "登录用户名，2–32 个 Unicode 码点，不含空白或控制字符", example = "demo")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String username,
+    @Schema(description = "登录用户名，2–32 个 Unicode 码点，不含空白或控制字符", example = "demo") @JsonDeserialize(using = StrictStringDeserializer.class) String username,
 
-        @Schema(description = "密码，6–64 个 Unicode 码点", example = "123456")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String password) {
+    @Schema(description = "密码，6–64 个 Unicode 码点", example = "123456") @JsonDeserialize(using = StrictStringDeserializer.class) String password) {
 
     @Override
     public String toString() {

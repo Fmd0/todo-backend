@@ -35,16 +35,18 @@ import java.util.Set;
 public class LeaderboardServiceImpl implements LeaderboardService {
 
     private static final int TOP_SIZE = 10;
+
     private static final long SECONDS_PER_MINUTE = 60L;
+
     private static final String UNAVAILABLE_MESSAGE = "排行榜暂不可用，请稍后重试";
 
     private final StringRedisTemplate redisTemplate;
+
     private final ObjectMapper objectMapper;
+
     private final Clock clock;
 
-    public LeaderboardServiceImpl(StringRedisTemplate redisTemplate,
-                                  ObjectMapper objectMapper,
-                                  Clock clock) {
+    public LeaderboardServiceImpl(StringRedisTemplate redisTemplate, ObjectMapper objectMapper, Clock clock) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.clock = clock;
@@ -57,8 +59,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         try {
             return read(userId, window);
         } catch (DataAccessException exception) {
-            log.error("leaderboard redis read failed, period={}, key={}",
-                    period.value(), window.zsetKey(), exception);
+            log.error("leaderboard redis read failed, period={}, key={}", period.value(), window.zsetKey(), exception);
             throw new BusinessException(ErrorCode.LEADERBOARD_UNAVAILABLE, UNAVAILABLE_MESSAGE);
         }
     }
@@ -72,19 +73,15 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             return empty(window);
         }
 
-        Set<ZSetOperations.TypedTuple<String>> top =
-                zSet.reverseRangeWithScores(zsetKey, 0, TOP_SIZE - 1L);
-        List<ZSetOperations.TypedTuple<String>> topList = top == null
-                ? List.of() : new ArrayList<>(top);
+        Set<ZSetOperations.TypedTuple<String>> top = zSet.reverseRangeWithScores(zsetKey, 0, TOP_SIZE - 1L);
+        List<ZSetOperations.TypedTuple<String>> topList = top == null ? List.of() : new ArrayList<>(top);
         Long rankZero = zSet.reverseRank(zsetKey, userId);
         int currentRank = rankZero == null ? 0 : Math.toIntExact(rankZero) + 1;
 
         String previousUserId = null;
         if (currentRank > 1) {
-            Set<String> previous = zSet.reverseRange(
-                    zsetKey, currentRank - 2L, currentRank - 2L);
-            previousUserId = previous == null || previous.isEmpty()
-                    ? null : previous.iterator().next();
+            Set<String> previous = zSet.reverseRange(zsetKey, currentRank - 2L, currentRank - 2L);
+            previousUserId = previous == null || previous.isEmpty() ? null : previous.iterator().next();
         }
 
         List<String> metadataIds = new ArrayList<>();
@@ -98,19 +95,16 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         Map<String, LeaderboardMetadata> metadata = loadMetadata(metaKey, metadataIds);
 
         List<LeaderboardEntry> entries = buildEntries(topList, userId, metadata);
-        LeaderboardEntry current = currentRank > 0
-                ? entry(userId, currentRank, zSet.score(zsetKey, userId), metadata.get(userId), true)
-                : null;
-        LeaderboardEntry previous = previousUserId == null
-                ? null
-                : entry(previousUserId, currentRank - 1,
-                        zSet.score(zsetKey, previousUserId), metadata.get(previousUserId), false);
-        return new LeaderboardResponse(window.period().value(), window.periodLabel(),
-                Math.toIntExact(total), entries, current, previous);
+        LeaderboardEntry current = currentRank > 0 ? entry(userId, currentRank, zSet.score(zsetKey, userId),
+                                                           metadata.get(userId), true) : null;
+        LeaderboardEntry previous = previousUserId == null ? null : entry(previousUserId, currentRank - 1,
+                                                                          zSet.score(zsetKey, previousUserId),
+                                                                          metadata.get(previousUserId), false);
+        return new LeaderboardResponse(window.period().value(), window.periodLabel(), Math.toIntExact(total), entries,
+                                       current, previous);
     }
 
-    private List<LeaderboardEntry> buildEntries(List<ZSetOperations.TypedTuple<String>> top,
-                                                String currentUserId,
+    private List<LeaderboardEntry> buildEntries(List<ZSetOperations.TypedTuple<String>> top, String currentUserId,
                                                 Map<String, LeaderboardMetadata> metadata) {
         List<LeaderboardEntry> entries = new ArrayList<>();
         int rank = 1;
@@ -119,8 +113,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             if (meta == null) {
                 log.warn("leaderboard metadata missing, userId={}", tuple.getValue());
             } else {
-                entries.add(entry(tuple.getValue(), rank, tuple.getScore(), meta,
-                        tuple.getValue().equals(currentUserId)));
+                entries.add(
+                    entry(tuple.getValue(), rank, tuple.getScore(), meta, tuple.getValue().equals(currentUserId)));
             }
             rank++;
         }
@@ -145,8 +139,8 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             }
             try {
                 LeaderboardMetadata parsed = objectMapper.readValue(json, LeaderboardMetadata.class);
-                if (parsed != null && StringUtils.hasText(parsed.nickname())
-                        && StringUtils.hasText(parsed.avatarId())) {
+                if (parsed != null && StringUtils.hasText(parsed.nickname()) && StringUtils.hasText(
+                    parsed.avatarId())) {
                     metadata.put(uniqueIds.get(i), parsed);
                 }
             } catch (JsonProcessingException exception) {
@@ -156,21 +150,17 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         return metadata;
     }
 
-    private LeaderboardEntry entry(String userId,
-                                   int rank,
-                                   Double score,
-                                   LeaderboardMetadata metadata,
+    private LeaderboardEntry entry(String userId, int rank, Double score, LeaderboardMetadata metadata,
                                    boolean currentUser) {
         if (metadata == null) {
             return null;
         }
         long seconds = score == null ? 0L : score.longValue();
-        return new LeaderboardEntry(userId, rank, metadata.nickname(), metadata.avatarId(),
-                seconds, seconds / SECONDS_PER_MINUTE, currentUser);
+        return new LeaderboardEntry(userId, rank, metadata.nickname(), metadata.avatarId(), seconds,
+                                    seconds / SECONDS_PER_MINUTE, currentUser);
     }
 
     private LeaderboardResponse empty(LeaderboardWindow window) {
-        return new LeaderboardResponse(window.period().value(), window.periodLabel(),
-                0, List.of(), null, null);
+        return new LeaderboardResponse(window.period().value(), window.periodLabel(), 0, List.of(), null, null);
     }
 }

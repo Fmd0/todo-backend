@@ -29,23 +29,22 @@ import java.util.UUID;
 public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService {
 
     private static final DefaultRedisScript<Long> REPLACE_SCRIPT = new DefaultRedisScript<>(
-            "if redis.call('exists', KEYS[1]) == 0 or redis.call('exists', KEYS[2]) == 0 then return 0 end "
-                    + "redis.call('rename', KEYS[1], KEYS[3]) "
-                    + "redis.call('rename', KEYS[2], KEYS[4]) return 1",
-            Long.class);
+        "if redis.call('exists', KEYS[1]) == 0 or redis.call('exists', KEYS[2]) == 0 then return 0 end " + "redis.call('rename', KEYS[1], KEYS[3]) " + "redis.call('rename', KEYS[2], KEYS[4]) return 1",
+        Long.class);
+
     private static final DefaultRedisScript<Long> CLEAR_SCRIPT = new DefaultRedisScript<>(
-            "redis.call('del', KEYS[1], KEYS[2]) return 1",
-            Long.class);
+        "redis.call('del', KEYS[1], KEYS[2]) return 1", Long.class);
 
     private final LeaderboardMapper leaderboardMapper;
+
     private final StringRedisTemplate redisTemplate;
+
     private final ObjectMapper objectMapper;
+
     private final Clock clock;
 
-    public LeaderboardRefreshServiceImpl(LeaderboardMapper leaderboardMapper,
-                                         StringRedisTemplate redisTemplate,
-                                         ObjectMapper objectMapper,
-                                         Clock clock) {
+    public LeaderboardRefreshServiceImpl(LeaderboardMapper leaderboardMapper, StringRedisTemplate redisTemplate,
+                                         ObjectMapper objectMapper, Clock clock) {
         this.leaderboardMapper = leaderboardMapper;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
@@ -72,11 +71,11 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
                 return;
             }
             replace(window, users);
-            log.info("leaderboard refreshed, period={}, window={}, participants={}",
-                    period.value(), window.keySuffix(), users.size());
+            log.info("leaderboard refreshed, period={}, window={}, participants={}", period.value(), window.keySuffix(),
+                     users.size());
         } catch (Exception exception) {
-            log.error("leaderboard refresh failed, period={}, window={}",
-                    period.value(), window.keySuffix(), exception);
+            log.error("leaderboard refresh failed, period={}, window={}", period.value(), window.keySuffix(),
+                      exception);
         }
     }
 
@@ -90,7 +89,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
             }
             try {
                 String metadata = objectMapper.writeValueAsString(
-                        new LeaderboardMetadata(row.getNickname(), row.getAvatarId()));
+                    new LeaderboardMetadata(row.getNickname(), row.getAvatarId()));
                 users.add(new CachedUser(row.getUserId(), row.getFocusSeconds(), metadata));
             } catch (JsonProcessingException exception) {
                 log.warn("leaderboard metadata serialize failed, userId={}", row.getUserId());
@@ -114,7 +113,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
                 throw new IllegalStateException("leaderboard temporary keys TTL not set");
             }
             Long replaced = redisTemplate.execute(REPLACE_SCRIPT,
-                    List.of(tempZset, tempMeta, window.zsetKey(), window.metaKey()));
+                                                  List.of(tempZset, tempMeta, window.zsetKey(), window.metaKey()));
             if (replaced == null || replaced != 1L) {
                 throw new IllegalStateException("leaderboard atomic replace failed");
             }
@@ -127,6 +126,5 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
         redisTemplate.execute(CLEAR_SCRIPT, List.of(window.zsetKey(), window.metaKey()));
     }
 
-    private record CachedUser(String userId, long focusSeconds, String metadata) {
-    }
+    private record CachedUser(String userId, long focusSeconds, String metadata) {}
 }

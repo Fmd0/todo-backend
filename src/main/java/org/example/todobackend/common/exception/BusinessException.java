@@ -12,6 +12,7 @@ import java.util.Map;
 public class BusinessException extends RuntimeException {
 
     private final ErrorCode errorCode;
+
     private final Map<String, String> fields;
 
     public BusinessException(ErrorCode errorCode, String message) {
@@ -21,9 +22,8 @@ public class BusinessException extends RuntimeException {
     public BusinessException(ErrorCode errorCode, String message, Map<String, String> fields) {
         super(message);
         this.errorCode = errorCode;
-        this.fields = fields == null || fields.isEmpty()
-                ? Map.of()
-                : Collections.unmodifiableMap(new LinkedHashMap<>(fields));
+        this.fields = fields == null || fields.isEmpty() ? Map.of() : Collections.unmodifiableMap(
+            new LinkedHashMap<>(fields));
     }
 
     public ErrorCode getErrorCode() {

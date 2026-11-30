@@ -11,10 +11,10 @@ import java.util.Map;
  */
 public enum LeaderboardPeriod {
 
-    DAILY("daily", "leaderboard:daily"),
-    WEEKLY("weekly", "leaderboard:weekly");
+    DAILY("daily", "leaderboard:daily"), WEEKLY("weekly", "leaderboard:weekly");
 
     private final String value;
+
     private final String keyPrefix;
 
     LeaderboardPeriod(String value, String keyPrefix) {

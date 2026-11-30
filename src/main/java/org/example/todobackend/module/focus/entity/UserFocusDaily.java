@@ -14,9 +14,14 @@ import java.time.LocalDateTime;
 public class UserFocusDaily {
 
     private String userId;
+
     private LocalDate focusDate;
+
     private long focusSeconds;
+
     private boolean qualified;
+
     private LocalDateTime qualifiedAt;
+
     private LocalDateTime updatedAt;
 }

@@ -25,10 +25,7 @@ public class FocusOutboxRecorder {
     }
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
-    public void applyDelta(FocusSession session,
-                           long delta,
-                           LocalDateTime now,
-                           FocusOutboxCause cause) {
+    public void applyDelta(FocusSession session, long delta, LocalDateTime now, FocusOutboxCause cause) {
         if (delta > 0) {
             session.setAccumulatedSeconds((int) ((long) session.getAccumulatedSeconds() + delta));
             session.setLastResumeAt(session.getLastResumeAt().plusSeconds(delta));

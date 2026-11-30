@@ -13,20 +13,31 @@ import java.util.Map;
 public final class UserFieldRules {
 
     public static final String USERNAME_REQUIRED = "请输入用户名";
+
     public static final String USERNAME_TOO_SHORT = "用户名至少需要 2 个字符";
+
     public static final String USERNAME_TOO_LONG = "用户名最多 32 个字符";
+
     public static final String USERNAME_INVALID_CHARS = "用户名不能包含空白或控制字符";
+
     public static final String USERNAME_FORMAT_INVALID = "用户名格式不正确";
 
     public static final String PASSWORD_REQUIRED = "请输入密码";
+
     public static final String PASSWORD_TOO_SHORT = "密码至少需要 6 位";
+
     public static final String PASSWORD_TOO_LONG = "密码最多 64 位";
+
     public static final String PASSWORD_INVALID_CHARS = "密码不能为空白字符或包含控制字符";
+
     public static final String PASSWORD_FORMAT_INVALID = "密码格式不正确";
 
     public static final String NICKNAME_REQUIRED = "昵称不能为空";
+
     public static final String NICKNAME_TOO_LONG = "昵称最多 16 个字符";
+
     public static final String NICKNAME_INVALID_CHARS = "昵称不能包含控制字符";
+
     public static final String NICKNAME_FORMAT_INVALID = "昵称格式不正确";
 
     public static final String AVATAR_NOT_FOUND = "头像不存在";
@@ -138,10 +149,8 @@ public final class UserFieldRules {
     }
 
     public static boolean containsWhitespaceOrControl(String value) {
-        return value.codePoints().anyMatch(codePoint ->
-                Character.isWhitespace(codePoint)
-                        || Character.isSpaceChar(codePoint)
-                        || Character.isISOControl(codePoint));
+        return value.codePoints().anyMatch(codePoint -> Character.isWhitespace(codePoint) || Character.isSpaceChar(
+            codePoint) || Character.isISOControl(codePoint));
     }
 
     public static boolean containsControl(String value) {
@@ -149,7 +158,7 @@ public final class UserFieldRules {
     }
 
     public static boolean isAllWhitespace(String value) {
-        return value.codePoints().allMatch(codePoint ->
-                Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint));
+        return value.codePoints().allMatch(
+            codePoint -> Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint));
     }
 }

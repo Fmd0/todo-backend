@@ -33,8 +33,8 @@ final class FocusSessionUtils {
     }
 
     static boolean isTerminal(FocusSession session) {
-        return FocusSession.STATUS_COMPLETED.equals(session.getStatus())
-                || FocusSession.STATUS_TERMINATED.equals(session.getStatus());
+        return FocusSession.STATUS_COMPLETED.equals(session.getStatus()) || FocusSession.STATUS_TERMINATED.equals(
+            session.getStatus());
     }
 
     static boolean taskMissing(FocusSession session, Optional<FocusTaskInfo> taskInfo) {
@@ -69,17 +69,11 @@ final class FocusSessionUtils {
     }
 
     static FocusSessionResponse response(FocusSession session, boolean taskCompleted, LocalDateTime now) {
-        return new FocusSessionResponse(
-                session.getId(),
-                session.getTaskId(),
-                session.getStatus(),
-                session.getPlannedSeconds(),
-                session.getAccumulatedSeconds(),
-                taskCompleted,
-                toInstant(session.getStartedAt()),
-                session.getEndedAt() == null ? null : toInstant(session.getEndedAt()),
-                session.getEndReason(),
-                toInstant(now));
+        return new FocusSessionResponse(session.getId(), session.getTaskId(), session.getStatus(),
+                                        session.getPlannedSeconds(), session.getAccumulatedSeconds(), taskCompleted,
+                                        toInstant(session.getStartedAt()),
+                                        session.getEndedAt() == null ? null : toInstant(session.getEndedAt()),
+                                        session.getEndReason(), toInstant(now));
     }
 
     static BusinessException sessionNotFound() {
@@ -91,8 +85,7 @@ final class FocusSessionUtils {
     }
 
     static BusinessException taskAlreadyCompleted() {
-        return new BusinessException(ErrorCode.TASK_ALREADY_COMPLETED,
-                ErrorCode.TASK_ALREADY_COMPLETED.message());
+        return new BusinessException(ErrorCode.TASK_ALREADY_COMPLETED, ErrorCode.TASK_ALREADY_COMPLETED.message());
     }
 
     static BusinessException validation(String field, String message) {

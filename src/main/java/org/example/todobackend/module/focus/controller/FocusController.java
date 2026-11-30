@@ -61,15 +61,13 @@ public class FocusController {
 
     @Operation(summary = "暂停专注")
     @PostMapping("/{id}/pause")
-    public FocusSessionResponse pause(@AuthenticationPrincipal JwtPrincipal principal,
-                                      @PathVariable("id") String id) {
+    public FocusSessionResponse pause(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id) {
         return focusService.pause(userIdOf(principal), id);
     }
 
     @Operation(summary = "继续专注")
     @PostMapping("/{id}/resume")
-    public FocusSessionResponse resume(@AuthenticationPrincipal JwtPrincipal principal,
-                                       @PathVariable("id") String id) {
+    public FocusSessionResponse resume(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id) {
         return focusService.resume(userIdOf(principal), id);
     }
 

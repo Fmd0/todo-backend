@@ -8,9 +8,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "RedemptionResult", description = "兑换结果")
 public record RedemptionResultResponse(
 
-        @Schema(description = "扣减后的积分概况")
-        MallProfileResponse profile,
+    @Schema(description = "扣减后的积分概况") MallProfileResponse profile,
 
-        @Schema(description = "本次兑换记录")
-        RedeemedGiftResponse redemption) {
-}
+    @Schema(description = "本次兑换记录") RedeemedGiftResponse redemption) {}

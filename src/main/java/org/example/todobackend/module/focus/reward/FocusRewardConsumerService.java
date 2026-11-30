@@ -26,19 +26,23 @@ import java.time.temporal.ChronoUnit;
 public class FocusRewardConsumerService {
 
     private static final long POINTS_PER_SECOND = 10L;
+
     private static final int STREAK_TARGET_SECONDS = 120;
+
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     private final MallService mallService;
+
     private final UserService userService;
+
     private final UserFocusDailyMapper dailyMapper;
+
     private final UserFocusStreakMapper streakMapper;
+
     private final Clock clock;
 
-    public FocusRewardConsumerService(MallService mallService,
-                                      UserService userService,
-                                      UserFocusDailyMapper dailyMapper,
-                                      UserFocusStreakMapper streakMapper,
+    public FocusRewardConsumerService(MallService mallService, UserService userService,
+                                      UserFocusDailyMapper dailyMapper, UserFocusStreakMapper streakMapper,
                                       Clock clock) {
         this.mallService = mallService;
         this.userService = userService;
@@ -54,9 +58,8 @@ public class FocusRewardConsumerService {
         }
         userService.lockUser(event.userId());
         long amount = Math.multiplyExact((long) event.deltaSeconds(), POINTS_PER_SECOND);
-        boolean inserted = mallService.addFocusReward(
-                event.userId(), amount, event.sessionId(), event.eventId(),
-                LocalDateTime.ofInstant(event.settledAt(), ZoneOffset.UTC));
+        boolean inserted = mallService.addFocusReward(event.userId(), amount, event.sessionId(), event.eventId(),
+                                                      LocalDateTime.ofInstant(event.settledAt(), ZoneOffset.UTC));
         if (!inserted) {
             log.info("focus reward duplicate ignored, eventId={}", event.eventId());
             return;
@@ -64,19 +67,14 @@ public class FocusRewardConsumerService {
 
         LocalDate focusDate = event.settledAt().atZone(ZONE).toLocalDate();
         LocalDateTime settledUtc = LocalDateTime.ofInstant(event.settledAt(), ZoneOffset.UTC);
-        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
-                .truncatedTo(ChronoUnit.MILLIS);
-        boolean newlyQualified = updateDaily(event.userId(), focusDate,
-                event.deltaSeconds(), settledUtc, now);
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
+        boolean newlyQualified = updateDaily(event.userId(), focusDate, event.deltaSeconds(), settledUtc, now);
         if (newlyQualified) {
             updateStreak(event.userId(), focusDate, now);
         }
     }
 
-    private boolean updateDaily(String userId,
-                                LocalDate focusDate,
-                                int deltaSeconds,
-                                LocalDateTime settledUtc,
+    private boolean updateDaily(String userId, LocalDate focusDate, int deltaSeconds, LocalDateTime settledUtc,
                                 LocalDateTime now) {
         UserFocusDaily daily = dailyMapper.selectForUpdate(userId, focusDate);
         if (daily == null) {
@@ -125,17 +123,14 @@ public class FocusRewardConsumerService {
 
         LocalDate last = streak.getLastQualifiedDate();
         if (last != null && focusDate.isBefore(last)) {
-            log.warn("focus streak out-of-order event ignored, userId={}, date={}, last={}",
-                    userId, focusDate, last);
+            log.warn("focus streak out-of-order event ignored, userId={}, date={}, last={}", userId, focusDate, last);
             return;
         }
         if (last != null && last.equals(focusDate)) {
-            log.warn("focus streak duplicate qualification ignored, userId={}, date={}",
-                    userId, focusDate);
+            log.warn("focus streak duplicate qualification ignored, userId={}, date={}", userId, focusDate);
             return;
         }
-        int next = last != null && last.equals(focusDate.minusDays(1))
-                ? streak.getCurrentStreakDays() + 1 : 1;
+        int next = last != null && last.equals(focusDate.minusDays(1)) ? streak.getCurrentStreakDays() + 1 : 1;
         streak.setCurrentStreakDays(next);
         streak.setLastQualifiedDate(focusDate);
         streak.setUpdatedAt(now);

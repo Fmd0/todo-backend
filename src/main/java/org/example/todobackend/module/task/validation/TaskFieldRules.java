@@ -16,15 +16,25 @@ import java.util.regex.Pattern;
 public final class TaskFieldRules {
 
     public static final String TITLE_REQUIRED = "任务标题不能为空";
+
     public static final String TITLE_TOO_LONG = "任务标题最多 200 个字符";
+
     public static final String DURATION_REQUIRED = "请输入专注时长";
+
     public static final String DURATION_RANGE = "专注时长必须在 1 到 5999 分钟之间";
+
     public static final String TIME_TYPE_REQUIRED = "请选择任务时间段";
+
     public static final String TIME_TYPE_INVALID = "任务时间段不合法";
+
     public static final String DATE_REQUIRED = "请选择任务日期";
+
     public static final String DATE_INVALID = "任务日期格式不正确";
+
     public static final String EMOJI_TOO_LONG = "任务图标最多 32 个字符";
+
     public static final String ICON_TONE_INVALID = "任务图标背景不合法";
+
     public static final String NOTES_TOO_LONG = "备注最多 2000 个字符";
 
     private static final Pattern DATE_PATTERN = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");

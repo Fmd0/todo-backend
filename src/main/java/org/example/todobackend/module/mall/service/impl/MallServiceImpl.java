@@ -49,24 +49,28 @@ import java.util.UUID;
 public class MallServiceImpl implements MallService {
 
     private static final String ITEM_NOT_FOUND_MESSAGE = "礼品不存在";
+
     private static final String INSUFFICIENT_POINTS_MESSAGE = "积分不足";
+
     private static final String UNAUTHORIZED_MESSAGE = "登录已失效，请重新登录";
 
     private final MallItemMapper mallItemMapper;
+
     private final PointTransactionMapper pointTransactionMapper;
+
     private final RedeemedGiftMapper redeemedGiftMapper;
+
     private final MallItemConverter mallItemConverter;
+
     private final RedeemedGiftConverter redeemedGiftConverter;
+
     private final UserService userService;
+
     private final Clock clock;
 
-    public MallServiceImpl(MallItemMapper mallItemMapper,
-                           PointTransactionMapper pointTransactionMapper,
-                           RedeemedGiftMapper redeemedGiftMapper,
-                           MallItemConverter mallItemConverter,
-                           RedeemedGiftConverter redeemedGiftConverter,
-                           UserService userService,
-                           Clock clock) {
+    public MallServiceImpl(MallItemMapper mallItemMapper, PointTransactionMapper pointTransactionMapper,
+                           RedeemedGiftMapper redeemedGiftMapper, MallItemConverter mallItemConverter,
+                           RedeemedGiftConverter redeemedGiftConverter, UserService userService, Clock clock) {
         this.mallItemMapper = mallItemMapper;
         this.pointTransactionMapper = pointTransactionMapper;
         this.redeemedGiftMapper = redeemedGiftMapper;
@@ -78,10 +82,7 @@ public class MallServiceImpl implements MallService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
-    public boolean addFocusReward(String userId,
-                                  long amount,
-                                  String sessionId,
-                                  String sourceEventId,
+    public boolean addFocusReward(String userId, long amount, String sessionId, String sourceEventId,
                                   LocalDateTime createdAt) {
         if (amount <= 0) {
             throw new IllegalArgumentException("focus reward amount must be positive");
@@ -108,12 +109,9 @@ public class MallServiceImpl implements MallService {
     public MallOverviewResponse getOverview(String userId) {
         requireUser(userId);
         MallProfileResponse profile = buildProfile(userId);
-        List<MallItem> items = mallItemMapper.selectList(Wrappers.<MallItem>lambdaQuery()
-                .orderByAsc(MallItem::getPoints)
-                .orderByAsc(MallItem::getId));
-        List<MallItemResponse> itemResponses = items.stream()
-                .map(mallItemConverter::toResponse)
-                .toList();
+        List<MallItem> items = mallItemMapper.selectList(
+            Wrappers.<MallItem>lambdaQuery().orderByAsc(MallItem::getPoints).orderByAsc(MallItem::getId));
+        List<MallItemResponse> itemResponses = items.stream().map(mallItemConverter::toResponse).toList();
         return new MallOverviewResponse(profile, itemResponses);
     }
 
@@ -166,8 +164,7 @@ public class MallServiceImpl implements MallService {
         }
 
         MallProfileResponse profile = buildProfile(userId);
-        log.info("gift redeemed, userId={}, itemId={}, redemptionId={}",
-                userId, item.getId(), redeemedGift.getId());
+        log.info("gift redeemed, userId={}, itemId={}, redemptionId={}", userId, item.getId(), redeemedGift.getId());
         return new RedemptionResultResponse(profile, redeemedGiftConverter.toResponse(redeemedGift));
     }
 
@@ -175,13 +172,9 @@ public class MallServiceImpl implements MallService {
     @Transactional(readOnly = true)
     public List<RedeemedGiftResponse> listRedemptions(String userId) {
         requireUser(userId);
-        List<RedeemedGift> gifts = redeemedGiftMapper.selectList(Wrappers.<RedeemedGift>lambdaQuery()
-                .eq(RedeemedGift::getUserId, userId)
-                .orderByDesc(RedeemedGift::getRedeemedAt)
-                .orderByDesc(RedeemedGift::getId));
-        return gifts.stream()
-                .map(redeemedGiftConverter::toResponse)
-                .toList();
+        List<RedeemedGift> gifts = redeemedGiftMapper.selectList(Wrappers.<RedeemedGift>lambdaQuery().eq(
+            RedeemedGift::getUserId, userId).orderByDesc(RedeemedGift::getRedeemedAt).orderByDesc(RedeemedGift::getId));
+        return gifts.stream().map(redeemedGiftConverter::toResponse).toList();
     }
 
     private MallProfileResponse buildProfile(String userId) {
@@ -260,6 +253,5 @@ public class MallServiceImpl implements MallService {
         return new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
     }
 
-    private record TimeRange(LocalDateTime start, LocalDateTime end) {
-    }
+    private record TimeRange(LocalDateTime start, LocalDateTime end) {}
 }

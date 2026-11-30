@@ -24,6 +24,7 @@ public class PasswordHasher {
     private static final String DIGEST_ALGORITHM = "SHA-256";
 
     private final PasswordEncoder passwordEncoder;
+
     private final String dummyHash;
 
     public PasswordHasher(PasswordEncoder passwordEncoder) {

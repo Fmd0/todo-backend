@@ -14,13 +14,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(name = "LoginRequest", description = "登录请求")
 public record LoginRequest(
 
-        @Schema(description = "登录用户名，去除首尾空白后精确匹配，区分大小写", example = "demo")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String username,
+    @Schema(description = "登录用户名，去除首尾空白后精确匹配，区分大小写", example = "demo") @JsonDeserialize(using = StrictStringDeserializer.class) String username,
 
-        @Schema(description = "密码，按原样精确比对", example = "123456")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String password) {
+    @Schema(description = "密码，按原样精确比对", example = "123456") @JsonDeserialize(using = StrictStringDeserializer.class) String password) {
 
     @Override
     public String toString() {

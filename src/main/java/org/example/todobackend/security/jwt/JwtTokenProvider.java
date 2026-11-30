@@ -28,7 +28,9 @@ public class JwtTokenProvider {
     private static final int MIN_SECRET_BYTES = 32;
 
     private final SecretKey signingKey;
+
     private final Duration ttl;
+
     private final Clock clock;
 
     public JwtTokenProvider(JwtProperties properties, Clock clock) {
@@ -60,12 +62,8 @@ public class JwtTokenProvider {
             throw new IllegalArgumentException("userId must not be blank");
         }
         Instant now = clock.instant();
-        return Jwts.builder()
-                .subject(userId)
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(ttl)))
-                .signWith(signingKey, Jwts.SIG.HS256)
-                .compact();
+        return Jwts.builder().subject(userId).issuedAt(Date.from(now)).expiration(Date.from(now.plus(ttl))).signWith(
+            signingKey, Jwts.SIG.HS256).compact();
     }
 
     /**
@@ -79,11 +77,7 @@ public class JwtTokenProvider {
             return Optional.empty();
         }
         try {
-            Claims claims = Jwts.parser()
-                    .verifyWith(signingKey)
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            Claims claims = Jwts.parser().verifyWith(signingKey).build().parseSignedClaims(token).getPayload();
             String userId = claims.getSubject();
             if (userId == null || userId.isBlank()) {
                 return Optional.empty();

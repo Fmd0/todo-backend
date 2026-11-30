@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 public class FocusOutbox {
 
     public static final String STATUS_PENDING = "pending";
+
     public static final String STATUS_SENT = "sent";
 
     @TableId(value = "event_id", type = IdType.INPUT)

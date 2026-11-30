@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 public class LeaderboardRefreshScheduler {
 
     private static final String LOCK_AT_MOST_FOR = "PT5M";
+
     private static final String LOCK_AT_LEAST_FOR = "PT5S";
 
     private final LeaderboardRefreshService refreshService;
@@ -25,11 +26,8 @@ public class LeaderboardRefreshScheduler {
         this.refreshService = refreshService;
     }
 
-    @Scheduled(scheduler = "leaderboardDailyTaskScheduler",
-            fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
-            initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
-    @SchedulerLock(name = "leaderboard-refresh-daily", lockAtMostFor = LOCK_AT_MOST_FOR,
-            lockAtLeastFor = LOCK_AT_LEAST_FOR)
+    @Scheduled(scheduler = "leaderboardDailyTaskScheduler", fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}", initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
+    @SchedulerLock(name = "leaderboard-refresh-daily", lockAtMostFor = LOCK_AT_MOST_FOR, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void refreshDaily() {
         try {
             refreshService.refreshDaily();
@@ -38,11 +36,8 @@ public class LeaderboardRefreshScheduler {
         }
     }
 
-    @Scheduled(scheduler = "leaderboardWeeklyTaskScheduler",
-            fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}",
-            initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
-    @SchedulerLock(name = "leaderboard-refresh-weekly", lockAtMostFor = LOCK_AT_MOST_FOR,
-            lockAtLeastFor = LOCK_AT_LEAST_FOR)
+    @Scheduled(scheduler = "leaderboardWeeklyTaskScheduler", fixedDelayString = "${app.leaderboard.refresh-interval-ms:20000}", initialDelayString = "${app.leaderboard.initial-delay-ms:0}")
+    @SchedulerLock(name = "leaderboard-refresh-weekly", lockAtMostFor = LOCK_AT_MOST_FOR, lockAtLeastFor = LOCK_AT_LEAST_FOR)
     public void refreshWeekly() {
         try {
             refreshService.refreshWeekly();

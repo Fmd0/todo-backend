@@ -10,12 +10,8 @@ import java.time.LocalDate;
 @Schema(name = "DailyFocusDay", description = "单日专注")
 public record DailyFocusDay(
 
-        @Schema(description = "日期", example = "2026-11-23")
-        LocalDate date,
+    @Schema(description = "日期", example = "2026-11-23") LocalDate date,
 
-        @Schema(description = "专注秒数", example = "1800")
-        long focusSeconds,
+    @Schema(description = "专注秒数", example = "1800") long focusSeconds,
 
-        @Schema(description = "专注分钟数", example = "30")
-        long focusMinutes) {
-}
+    @Schema(description = "专注分钟数", example = "30") long focusMinutes) {}

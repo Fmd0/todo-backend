@@ -18,6 +18,7 @@ import java.math.BigInteger;
 public class StrictIntegerDeserializer extends JsonDeserializer<Integer> {
 
     private static final BigInteger MIN = BigInteger.valueOf(Integer.MIN_VALUE);
+
     private static final BigInteger MAX = BigInteger.valueOf(Integer.MAX_VALUE);
 
     @Override

@@ -39,21 +39,25 @@ import java.util.UUID;
 public class UserServiceImpl implements UserService {
 
     private static final String INVALID_CREDENTIALS_MESSAGE = "用户名或密码错误";
+
     private static final String UNAUTHORIZED_MESSAGE = "登录已失效，请重新登录";
+
     private static final String NOTHING_TO_UPDATE_MESSAGE = "请至少修改一项资料";
+
     private static final long MIN_UPDATED_AT_ADVANCE_MILLIS = 1L;
 
     private final UserMapper userMapper;
+
     private final UserConverter userConverter;
+
     private final PasswordHasher passwordHasher;
+
     private final JwtTokenProvider tokenProvider;
+
     private final Clock clock;
 
-    public UserServiceImpl(UserMapper userMapper,
-                           UserConverter userConverter,
-                           PasswordHasher passwordHasher,
-                           JwtTokenProvider tokenProvider,
-                           Clock clock) {
+    public UserServiceImpl(UserMapper userMapper, UserConverter userConverter, PasswordHasher passwordHasher,
+                           JwtTokenProvider tokenProvider, Clock clock) {
         this.userMapper = userMapper;
         this.userConverter = userConverter;
         this.passwordHasher = passwordHasher;
@@ -65,10 +69,8 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     public AuthResponse register(RegisterRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        String username = UserFieldRules.registrationUsername(
-                request == null ? null : request.username(), errors);
-        String password = UserFieldRules.registrationPassword(
-                request == null ? null : request.password(), errors);
+        String username = UserFieldRules.registrationUsername(request == null ? null : request.username(), errors);
+        String password = UserFieldRules.registrationPassword(request == null ? null : request.password(), errors);
         throwIfErrors(errors);
 
         if (userMapper.exists(Wrappers.<User>lambdaQuery().eq(User::getUsername, username))) {
@@ -103,14 +105,11 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
-        String username = UserFieldRules.loginUsername(
-                request == null ? null : request.username(), errors);
-        String password = UserFieldRules.loginPassword(
-                request == null ? null : request.password(), errors);
+        String username = UserFieldRules.loginUsername(request == null ? null : request.username(), errors);
+        String password = UserFieldRules.loginPassword(request == null ? null : request.password(), errors);
         throwIfErrors(errors);
 
-        User user = userMapper.selectOne(
-                Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
+        User user = userMapper.selectOne(Wrappers.<User>lambdaQuery().eq(User::getUsername, username));
         if (user == null) {
             passwordHasher.matchesDummy(password);
             throw invalidCredentials();
@@ -145,8 +144,7 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     public UserResponse updateCurrentUser(String userId, UpdateProfileRequest request) {
         User user = requireUser(userId);
-        if (request == null
-                || (!request.isNicknamePresent() && !request.isAvatarIdPresent())) {
+        if (request == null || (!request.isNicknamePresent() && !request.isAvatarIdPresent())) {
             throw new BusinessException(ErrorCode.VALIDATION_ERROR, NOTHING_TO_UPDATE_MESSAGE);
         }
 
@@ -171,8 +169,7 @@ public class UserServiceImpl implements UserService {
         }
 
         LocalDateTime updatedAt = nextUpdatedAt(user.getUpdatedAt());
-        LambdaUpdateWrapper<User> updateWrapper = Wrappers.<User>lambdaUpdate()
-                .eq(User::getId, user.getId());
+        LambdaUpdateWrapper<User> updateWrapper = Wrappers.<User>lambdaUpdate().eq(User::getId, user.getId());
         if (nicknameChanged) {
             updateWrapper.set(User::getNickname, nickname);
         }

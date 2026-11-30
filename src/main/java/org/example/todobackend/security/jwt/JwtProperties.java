@@ -10,10 +10,14 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "app.jwt")
 public class JwtProperties {
 
-    /** 签名密钥，必须通过环境变量注入，长度至少 32 字节。 */
+    /**
+     * 签名密钥，必须通过环境变量注入，长度至少 32 字节。
+     */
     private String secret;
 
-    /** 访问令牌有效期，默认 7 天。 */
+    /**
+     * 访问令牌有效期，默认 7 天。
+     */
     private Duration ttl = Duration.ofDays(7);
 
     public String getSecret() {

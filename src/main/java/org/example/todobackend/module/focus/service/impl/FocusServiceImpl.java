@@ -42,22 +42,27 @@ import java.util.UUID;
 public class FocusServiceImpl implements FocusService {
 
     private static final String UNAUTHORIZED_MESSAGE = "登录已失效，请重新登录";
+
     private static final int FREE_MIN_SECONDS = 60;
+
     private static final int FREE_MAX_SECONDS = 3600;
+
     private static final int COMPLETE_TOLERANCE_SECONDS = 2;
 
     private final FocusSessionMapper focusSessionMapper;
+
     private final UserActiveFocusMapper userActiveFocusMapper;
+
     private final TaskService taskService;
+
     private final UserService userService;
+
     private final FocusOutboxRecorder outboxRecorder;
+
     private final Clock clock;
 
-    public FocusServiceImpl(FocusSessionMapper focusSessionMapper,
-                            UserActiveFocusMapper userActiveFocusMapper,
-                            TaskService taskService,
-                            UserService userService,
-                            FocusOutboxRecorder outboxRecorder,
+    public FocusServiceImpl(FocusSessionMapper focusSessionMapper, UserActiveFocusMapper userActiveFocusMapper,
+                            TaskService taskService, UserService userService, FocusOutboxRecorder outboxRecorder,
                             Clock clock) {
         this.focusSessionMapper = focusSessionMapper;
         this.userActiveFocusMapper = userActiveFocusMapper;
@@ -66,6 +71,7 @@ public class FocusServiceImpl implements FocusService {
         this.outboxRecorder = outboxRecorder;
         this.clock = clock;
     }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FocusSessionResponse start(String userId, FocusStartRequest request) {
@@ -80,8 +86,8 @@ public class FocusServiceImpl implements FocusService {
 
         if (values.taskId() != null) {
             // 只读校验新任务，避免在持有旧会话任务锁的事务里再锁另一个任务。
-            FocusTaskInfo taskInfo = taskService.findFocusTask(userId, values.taskId())
-                    .orElseThrow(FocusSessionUtils::taskNotFound);
+            FocusTaskInfo taskInfo = taskService.findFocusTask(userId, values.taskId()).orElseThrow(
+                FocusSessionUtils::taskNotFound);
             if (taskInfo.completed()) {
                 throw taskAlreadyCompleted();
             }
@@ -121,14 +127,13 @@ public class FocusServiceImpl implements FocusService {
         try {
             userActiveFocusMapper.insert(newPointer);
         } catch (DuplicateKeyException exception) {
-            throw new BusinessException(ErrorCode.FOCUS_SESSION_CONFLICT,
-                    ErrorCode.FOCUS_SESSION_CONFLICT.message());
+            throw new BusinessException(ErrorCode.FOCUS_SESSION_CONFLICT, ErrorCode.FOCUS_SESSION_CONFLICT.message());
         }
 
-        log.info("focus session started, userId={}, sessionId={}, taskId={}",
-                userId, session.getId(), values.taskId());
+        log.info("focus session started, userId={}, sessionId={}, taskId={}", userId, session.getId(), values.taskId());
         return response(session, false, now);
     }
+
     @Override
     @Transactional(readOnly = true)
     public ActiveFocusResponse getActive(String userId) {
@@ -139,8 +144,7 @@ public class FocusServiceImpl implements FocusService {
             return new ActiveFocusResponse(null, null);
         }
         FocusSession session = focusSessionMapper.selectById(pointer.getSessionId());
-        if (session == null || !userId.equals(session.getUserId())
-                || (!isRunning(session) && !isPaused(session))) {
+        if (session == null || !userId.equals(session.getUserId()) || (!isRunning(session) && !isPaused(session))) {
             return new ActiveFocusResponse(null, null);
         }
 
@@ -151,6 +155,7 @@ public class FocusServiceImpl implements FocusService {
         boolean taskCompleted = task != null && task.completed();
         return new ActiveFocusResponse(response(session, taskCompleted, now), task);
     }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FocusSessionResponse heartbeat(String userId, String sessionId) {
@@ -165,8 +170,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now,
-                        FocusOutboxCause.TASK_DELETED);
+                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -209,8 +213,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now,
-                        FocusOutboxCause.TASK_DELETED);
+                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -254,8 +257,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now,
-                        FocusOutboxCause.TASK_DELETED);
+                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -285,8 +287,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now,
-                        FocusOutboxCause.TASK_DELETED);
+                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -325,8 +326,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now,
-                        FocusOutboxCause.TASK_DELETED);
+                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -354,6 +354,7 @@ public class FocusServiceImpl implements FocusService {
         persistAndDeletePointer(session);
         return response(session, taskCompleted(settled), now);
     }
+
     private void processOldSession(String userId, UserActiveFocus pointer, LocalDateTime now) {
         FocusSession old = focusSessionMapper.selectByIdForUpdate(pointer.getSessionId());
         if (old == null || !userId.equals(old.getUserId()) || isTerminal(old)) {
@@ -374,7 +375,7 @@ public class FocusServiceImpl implements FocusService {
         }
         if (isRunning(old)) {
             outboxRecorder.applyDelta(old, delta, now,
-                    taskMissing ? FocusOutboxCause.TASK_DELETED : FocusOutboxCause.START_REPLACED);
+                                      taskMissing ? FocusOutboxCause.TASK_DELETED : FocusOutboxCause.START_REPLACED);
         }
 
         if (taskMissing) {
@@ -385,9 +386,10 @@ public class FocusServiceImpl implements FocusService {
             endSession(old, FocusSession.STATUS_TERMINATED, FocusSession.REASON_NEW_SESSION, now);
         }
         updateSession(old);
-        log.info("old focus session ended by new start, userId={}, sessionId={}, status={}, reason={}",
-                userId, old.getId(), old.getStatus(), old.getEndReason());
+        log.info("old focus session ended by new start, userId={}, sessionId={}, status={}, reason={}", userId,
+                 old.getId(), old.getStatus(), old.getEndReason());
     }
+
     private StartValues validateStart(FocusStartRequest request) {
         String taskId = request == null ? null : request.taskId();
         if (taskId != null) {
@@ -435,10 +437,7 @@ public class FocusServiceImpl implements FocusService {
         return taskService.settleFocus(userId, session.getTaskId(), 0, now);
     }
 
-    private Optional<FocusTaskInfo> settleTask(FocusSession session,
-                                               String userId,
-                                               long delta,
-                                               LocalDateTime now,
+    private Optional<FocusTaskInfo> settleTask(FocusSession session, String userId, long delta, LocalDateTime now,
                                                Optional<FocusTaskInfo> checked) {
         if (session.getTaskId() == null) {
             return Optional.empty();
@@ -453,9 +452,8 @@ public class FocusServiceImpl implements FocusService {
         if (session.getTaskId() == null) {
             return false;
         }
-        return taskService.findFocusTask(session.getUserId(), session.getTaskId())
-                .map(FocusTaskInfo::completed)
-                .orElse(false);
+        return taskService.findFocusTask(session.getUserId(), session.getTaskId()).map(FocusTaskInfo::completed).orElse(
+            false);
     }
 
     private void persistAndDeletePointer(FocusSession session) {
@@ -465,15 +463,15 @@ public class FocusServiceImpl implements FocusService {
 
     private void updateSession(FocusSession session) {
         focusSessionMapper.update(null, Wrappers.<FocusSession>lambdaUpdate()
-                .eq(FocusSession::getId, session.getId())
-                .eq(FocusSession::getUserId, session.getUserId())
-                .set(FocusSession::getStatus, session.getStatus())
-                .set(FocusSession::getAccumulatedSeconds, session.getAccumulatedSeconds())
-                .set(FocusSession::getLastResumeAt, session.getLastResumeAt())
-                .set(FocusSession::getLastHeartbeatAt, session.getLastHeartbeatAt())
-                .set(FocusSession::getPauseStartedAt, session.getPauseStartedAt())
-                .set(FocusSession::getEndedAt, session.getEndedAt())
-                .set(FocusSession::getEndReason, session.getEndReason()));
+            .eq(FocusSession::getId, session.getId())
+            .eq(FocusSession::getUserId, session.getUserId())
+            .set(FocusSession::getStatus, session.getStatus())
+            .set(FocusSession::getAccumulatedSeconds, session.getAccumulatedSeconds())
+            .set(FocusSession::getLastResumeAt, session.getLastResumeAt())
+            .set(FocusSession::getLastHeartbeatAt, session.getLastHeartbeatAt())
+            .set(FocusSession::getPauseStartedAt, session.getPauseStartedAt())
+            .set(FocusSession::getEndedAt, session.getEndedAt())
+            .set(FocusSession::getEndReason, session.getEndReason()));
     }
 
     private void deletePointer(FocusSession session) {
@@ -495,6 +493,5 @@ public class FocusServiceImpl implements FocusService {
         userService.getCurrentUser(userId);
     }
 
-    private record StartValues(String taskId, int plannedSeconds) {
-    }
+    private record StartValues(String taskId, int plannedSeconds) {}
 }

@@ -31,9 +31,5 @@ public interface MallService {
      * 在调用方事务内追加一条 focus_reward 流水；source_event_id 唯一冲突时返回 false。
      * 调用方必须已开启事务。
      */
-    boolean addFocusReward(String userId,
-                           long amount,
-                           String sessionId,
-                           String sourceEventId,
-                           LocalDateTime createdAt);
+    boolean addFocusReward(String userId, long amount, String sessionId, String sourceEventId, LocalDateTime createdAt);
 }

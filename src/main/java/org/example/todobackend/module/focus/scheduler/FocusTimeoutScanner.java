@@ -22,35 +22,33 @@ import java.util.List;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "app.focus.timeout-scan", name = "enabled",
-        havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "app.focus.timeout-scan", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FocusTimeoutScanner {
 
     private static final int BATCH_SIZE = 100;
+
     private static final long TIMEOUT_SECONDS = 20L;
 
     private final FocusSessionMapper focusSessionMapper;
+
     private final FocusTimeoutService focusTimeoutService;
+
     private final Clock clock;
 
-    public FocusTimeoutScanner(FocusSessionMapper focusSessionMapper,
-                               FocusTimeoutService focusTimeoutService,
+    public FocusTimeoutScanner(FocusSessionMapper focusSessionMapper, FocusTimeoutService focusTimeoutService,
                                Clock clock) {
         this.focusSessionMapper = focusSessionMapper;
         this.focusTimeoutService = focusTimeoutService;
         this.clock = clock;
     }
 
-    @Scheduled(scheduler = "focusTimeoutTaskScheduler",
-            fixedDelayString = "${app.focus.timeout-scan.interval-ms:10000}",
-            initialDelayString = "${app.focus.timeout-scan.interval-ms:10000}")
+    @Scheduled(scheduler = "focusTimeoutTaskScheduler", fixedDelayString = "${app.focus.timeout-scan.interval-ms:10000}", initialDelayString = "${app.focus.timeout-scan.interval-ms:10000}")
     @SchedulerLock(name = "focus-timeout-scan", lockAtMostFor = "PT2M", lockAtLeastFor = "PT5S")
     public void scan() {
         try {
-            LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
-                    .truncatedTo(ChronoUnit.MILLIS);
-            List<String> sessionIds = focusSessionMapper.selectTimedOutSessionIds(
-                    now.minusSeconds(TIMEOUT_SECONDS), BATCH_SIZE);
+            LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
+            List<String> sessionIds = focusSessionMapper.selectTimedOutSessionIds(now.minusSeconds(TIMEOUT_SECONDS),
+                                                                                  BATCH_SIZE);
             for (String sessionId : sessionIds) {
                 try {
                     focusTimeoutService.pauseIfStale(sessionId, now);

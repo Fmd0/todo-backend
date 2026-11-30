@@ -20,17 +20,11 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI userModuleOpenApi() {
-        return new OpenAPI()
-                .info(new Info()
-                        .title("Todo Backend - 用户模块 API")
-                        .description("注册、登录、当前用户信息与资料更新")
-                        .version("1.0.0"))
-                .components(new Components()
-                        .addSecuritySchemes(BEARER_AUTH, new SecurityScheme()
-                                .name(BEARER_AUTH)
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")))
-                .addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH));
+        return new OpenAPI().info(new Info().title("Todo Backend - 用户模块 API")
+                                      .description("注册、登录、当前用户信息与资料更新")
+                                      .version("1.0.0")).components(
+            new Components().addSecuritySchemes(BEARER_AUTH, new SecurityScheme().name(BEARER_AUTH).type(
+                SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT"))).addSecurityItem(
+            new SecurityRequirement().addList(BEARER_AUTH));
     }
 }

@@ -6,5 +6,4 @@ import org.example.todobackend.module.mall.entity.RedeemedGift;
 /**
  * 兑换记录 Mapper。
  */
-public interface RedeemedGiftMapper extends BaseMapper<RedeemedGift> {
-}
+public interface RedeemedGiftMapper extends BaseMapper<RedeemedGift> {}

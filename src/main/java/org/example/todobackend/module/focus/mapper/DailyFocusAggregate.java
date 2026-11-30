@@ -13,5 +13,6 @@ import java.time.LocalDate;
 public class DailyFocusAggregate {
 
     private LocalDate focusDate;
+
     private long focusSeconds;
 }

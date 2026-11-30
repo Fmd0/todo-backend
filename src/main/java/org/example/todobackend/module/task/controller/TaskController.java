@@ -70,8 +70,7 @@ public class TaskController {
      */
     @Operation(summary = "全量更新任务")
     @PutMapping("/{id}")
-    public TaskResponse update(@AuthenticationPrincipal JwtPrincipal principal,
-                               @PathVariable("id") String id,
+    public TaskResponse update(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id,
                                @RequestBody(required = false) TaskSaveRequest request) {
         return taskService.update(userIdOf(principal), id, request);
     }
@@ -82,8 +81,7 @@ public class TaskController {
     @Operation(summary = "删除任务")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal JwtPrincipal principal,
-                       @PathVariable("id") String id) {
+    public void delete(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id) {
         taskService.delete(userIdOf(principal), id);
     }
 

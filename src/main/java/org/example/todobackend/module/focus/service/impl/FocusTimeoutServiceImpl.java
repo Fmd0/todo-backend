@@ -29,18 +29,17 @@ public class FocusTimeoutServiceImpl implements FocusTimeoutService {
     @Transactional(rollbackFor = Exception.class)
     public boolean pauseIfStale(String sessionId, LocalDateTime now) {
         FocusSession session = focusSessionMapper.selectByIdForUpdate(sessionId);
-        if (session == null
-                || !FocusSession.STATUS_RUNNING.equals(session.getStatus())
-                || !session.getLastHeartbeatAt().isBefore(now.minusSeconds(TIMEOUT_SECONDS))) {
+        if (session == null || !FocusSession.STATUS_RUNNING.equals(session.getStatus()) || !session.getLastHeartbeatAt()
+            .isBefore(now.minusSeconds(TIMEOUT_SECONDS))) {
             return false;
         }
 
         focusSessionMapper.update(null, Wrappers.<FocusSession>lambdaUpdate()
-                .eq(FocusSession::getId, sessionId)
-                .eq(FocusSession::getStatus, FocusSession.STATUS_RUNNING)
-                .lt(FocusSession::getLastHeartbeatAt, now.minusSeconds(TIMEOUT_SECONDS))
-                .set(FocusSession::getStatus, FocusSession.STATUS_PAUSED)
-                .set(FocusSession::getPauseStartedAt, now));
+            .eq(FocusSession::getId, sessionId)
+            .eq(FocusSession::getStatus, FocusSession.STATUS_RUNNING)
+            .lt(FocusSession::getLastHeartbeatAt, now.minusSeconds(TIMEOUT_SECONDS))
+            .set(FocusSession::getStatus, FocusSession.STATUS_PAUSED)
+            .set(FocusSession::getPauseStartedAt, now));
         log.info("focus session auto-paused, userId={}, sessionId={}", session.getUserId(), sessionId);
         return true;
     }

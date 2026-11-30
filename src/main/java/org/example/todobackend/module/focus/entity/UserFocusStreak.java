@@ -14,7 +14,10 @@ import java.time.LocalDateTime;
 public class UserFocusStreak {
 
     private String userId;
+
     private int currentStreakDays;
+
     private LocalDate lastQualifiedDate;
+
     private LocalDateTime updatedAt;
 }

@@ -10,9 +10,6 @@ import java.util.List;
 @Schema(name = "MallOverview", description = "商城概况")
 public record MallOverviewResponse(
 
-        @Schema(description = "当前用户积分概况")
-        MallProfileResponse profile,
+    @Schema(description = "当前用户积分概况") MallProfileResponse profile,
 
-        @Schema(description = "礼品列表，按 points、id 升序")
-        List<MallItemResponse> items) {
-}
+    @Schema(description = "礼品列表，按 points、id 升序") List<MallItemResponse> items) {}

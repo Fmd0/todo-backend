@@ -33,16 +33,17 @@ public class FocusStatsServiceImpl implements FocusStatsService {
     private static final int STREAK_TARGET_SECONDS = 120;
 
     private final FocusStatsMapper focusStatsMapper;
+
     private final UserFocusDailyMapper dailyMapper;
+
     private final UserFocusStreakMapper streakMapper;
+
     private final UserService userService;
+
     private final Clock clock;
 
-    public FocusStatsServiceImpl(FocusStatsMapper focusStatsMapper,
-                                 UserFocusDailyMapper dailyMapper,
-                                 UserFocusStreakMapper streakMapper,
-                                 UserService userService,
-                                 Clock clock) {
+    public FocusStatsServiceImpl(FocusStatsMapper focusStatsMapper, UserFocusDailyMapper dailyMapper,
+                                 UserFocusStreakMapper streakMapper, UserService userService, Clock clock) {
         this.focusStatsMapper = focusStatsMapper;
         this.dailyMapper = dailyMapper;
         this.streakMapper = streakMapper;
@@ -55,8 +56,8 @@ public class FocusStatsServiceImpl implements FocusStatsService {
     public WeeklyFocusStatsResponse getWeekly(String userId) {
         requireUser(userId);
         FocusWeekWindow window = FocusWeekWindow.of(clock.instant());
-        List<DailyFocusAggregate> rows = focusStatsMapper.sumDaily(
-                userId, window.currentStartUtc(), window.currentEndUtc());
+        List<DailyFocusAggregate> rows = focusStatsMapper.sumDaily(userId, window.currentStartUtc(),
+                                                                   window.currentEndUtc());
         Map<LocalDate, Long> byDate = new HashMap<>();
         for (DailyFocusAggregate row : rows) {
             byDate.merge(row.getFocusDate(), row.getFocusSeconds(), Long::sum);
@@ -69,11 +70,9 @@ public class FocusStatsServiceImpl implements FocusStatsService {
             total += seconds;
             days.add(new DailyFocusDay(date, seconds, seconds / 60L));
         }
-        Long previous = focusStatsMapper.sumSeconds(
-                userId, window.previousStartUtc(), window.previousEndUtc());
-        return new WeeklyFocusStatsResponse(
-                window.weekStart(), window.weekEnd(), total, total / 60L,
-                previous == null ? 0L : previous, List.copyOf(days));
+        Long previous = focusStatsMapper.sumSeconds(userId, window.previousStartUtc(), window.previousEndUtc());
+        return new WeeklyFocusStatsResponse(window.weekStart(), window.weekEnd(), total, total / 60L,
+                                            previous == null ? 0L : previous, List.copyOf(days));
     }
 
     @Override
@@ -84,12 +83,9 @@ public class FocusStatsServiceImpl implements FocusStatsService {
         UserFocusDaily daily = dailyMapper.selectByUserAndDate(userId, today);
         UserFocusStreak streak = streakMapper.selectByUserId(userId);
         int currentStreak = effectiveStreak(streak, today);
-        return new FocusStreakResponse(
-                currentStreak,
-                streak == null ? null : streak.getLastQualifiedDate(),
-                daily == null ? 0L : daily.getFocusSeconds(),
-                daily != null && daily.isQualified(),
-                STREAK_TARGET_SECONDS);
+        return new FocusStreakResponse(currentStreak, streak == null ? null : streak.getLastQualifiedDate(),
+                                       daily == null ? 0L : daily.getFocusSeconds(),
+                                       daily != null && daily.isQualified(), STREAK_TARGET_SECONDS);
     }
 
     private int effectiveStreak(UserFocusStreak streak, LocalDate today) {

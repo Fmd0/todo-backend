@@ -12,11 +12,8 @@ import java.time.temporal.TemporalAdjusters;
 /**
  * 个人周统计窗口；上海自然周，数据库边界为 UTC。
  */
-public record FocusWeekWindow(LocalDate weekStart,
-                              LocalDate weekEnd,
-                              LocalDateTime currentStartUtc,
-                              LocalDateTime currentEndUtc,
-                              LocalDateTime previousStartUtc,
+public record FocusWeekWindow(LocalDate weekStart, LocalDate weekEnd, LocalDateTime currentStartUtc,
+                              LocalDateTime currentEndUtc, LocalDateTime previousStartUtc,
                               LocalDateTime previousEndUtc) {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
@@ -27,13 +24,8 @@ public record FocusWeekWindow(LocalDate weekStart,
         ZonedDateTime currentStart = monday.atStartOfDay(ZONE);
         ZonedDateTime currentEnd = currentStart.plusWeeks(1);
         ZonedDateTime previousStart = currentStart.minusWeeks(1);
-        return new FocusWeekWindow(
-                monday,
-                monday.plusDays(6),
-                utc(currentStart),
-                utc(currentEnd),
-                utc(previousStart),
-                utc(currentStart));
+        return new FocusWeekWindow(monday, monday.plusDays(6), utc(currentStart), utc(currentEnd), utc(previousStart),
+                                   utc(currentStart));
     }
 
     private static LocalDateTime utc(ZonedDateTime value) {

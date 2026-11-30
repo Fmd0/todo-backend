@@ -16,20 +16,20 @@ import java.util.List;
 public interface FocusOutboxMapper extends BaseMapper<FocusOutbox> {
 
     @Select("""
-            SELECT event_id, user_id, session_id, task_id, delta_seconds, accumulated_seconds,
-                   cause, settled_at, status, attempts, created_at, sent_at
-            FROM focus_outbox
-            WHERE status = 'pending'
-            ORDER BY created_at ASC, event_id ASC
-            LIMIT #{limit}
-            """)
+        SELECT event_id, user_id, session_id, task_id, delta_seconds, accumulated_seconds,
+               cause, settled_at, status, attempts, created_at, sent_at
+        FROM focus_outbox
+        WHERE status = 'pending'
+        ORDER BY created_at ASC, event_id ASC
+        LIMIT #{limit}
+        """)
     List<FocusOutbox> selectPending(@Param("limit") int limit);
 
     @Update("""
-            UPDATE focus_outbox
-            SET status = 'sent', sent_at = #{sentAt}
-            WHERE event_id = #{eventId} AND status = 'pending'
-            """)
+        UPDATE focus_outbox
+        SET status = 'sent', sent_at = #{sentAt}
+        WHERE event_id = #{eventId} AND status = 'pending'
+        """)
     int markSent(@Param("eventId") String eventId, @Param("sentAt") LocalDateTime sentAt);
 
     @Update("UPDATE focus_outbox SET attempts = attempts + 1 WHERE event_id = #{eventId}")

@@ -8,8 +8,4 @@ package org.example.todobackend.module.task.dto;
  * @param focusedSeconds  当前累计专注秒数
  * @param completed       当前是否已完成
  */
-public record FocusTaskInfo(String id,
-                            int durationMinutes,
-                            long focusedSeconds,
-                            boolean completed) {
-}
+public record FocusTaskInfo(String id, int durationMinutes, long focusedSeconds, boolean completed) {}

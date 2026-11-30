@@ -16,31 +16,16 @@ import org.example.todobackend.common.jackson.StrictStringDeserializer;
 @Schema(name = "TaskSaveRequest", description = "新增或全量更新任务的请求")
 public record TaskSaveRequest(
 
-        @Schema(description = "任务标题，1–200 个 Unicode 码点", example = "写周报")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String title,
+    @Schema(description = "任务标题，1–200 个 Unicode 码点", example = "写周报") @JsonDeserialize(using = StrictStringDeserializer.class) String title,
 
-        @Schema(description = "计划专注时长（分钟），1–5999 的整数", example = "30")
-        @JsonDeserialize(using = StrictIntegerDeserializer.class)
-        Integer durationMinutes,
+    @Schema(description = "计划专注时长（分钟），1–5999 的整数", example = "30") @JsonDeserialize(using = StrictIntegerDeserializer.class) Integer durationMinutes,
 
-        @Schema(description = "时间段：anytime/morning/afternoon/evening", example = "afternoon")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String timeType,
+    @Schema(description = "时间段：anytime/morning/afternoon/evening", example = "afternoon") @JsonDeserialize(using = StrictStringDeserializer.class) String timeType,
 
-        @Schema(description = "归属日期，格式 YYYY-MM-DD", example = "2026-11-25")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String date,
+    @Schema(description = "归属日期，格式 YYYY-MM-DD", example = "2026-11-25") @JsonDeserialize(using = StrictStringDeserializer.class) String date,
 
-        @Schema(description = "任务图标 emoji，1–32 个码点；空串表示清空", example = "📝")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String emoji,
+    @Schema(description = "任务图标 emoji，1–32 个码点；空串表示清空", example = "📝") @JsonDeserialize(using = StrictStringDeserializer.class) String emoji,
 
-        @Schema(description = "图标背景，缺省/空串按 neutral 处理", example = "afternoon")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String iconTone,
+    @Schema(description = "图标背景，缺省/空串按 neutral 处理", example = "afternoon") @JsonDeserialize(using = StrictStringDeserializer.class) String iconTone,
 
-        @Schema(description = "备注，最多 2000 个码点；空串表示清空", example = "先整理数据")
-        @JsonDeserialize(using = StrictStringDeserializer.class)
-        String notes) {
-}
+    @Schema(description = "备注，最多 2000 个码点；空串表示清空", example = "先整理数据") @JsonDeserialize(using = StrictStringDeserializer.class) String notes) {}

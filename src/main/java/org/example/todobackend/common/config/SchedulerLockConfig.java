@@ -18,14 +18,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "PT10M")
-public class ScheduleLockConfig {
+public class SchedulerLockConfig {
 
     @Bean
     public LockProvider lockProvider(StringRedisTemplate redisTemplate,
                                      @Value("${app.scheduling.lock.environment}") String environment) {
-        return new RedisLockProvider.Builder(redisTemplate)
-                .environment(environment)
-                .keyPrefix("shedlock")
-                .build();
+        return new RedisLockProvider.Builder(redisTemplate).environment(environment).keyPrefix("shedlock").build();
     }
 }

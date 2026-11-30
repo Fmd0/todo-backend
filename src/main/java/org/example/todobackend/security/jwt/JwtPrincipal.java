@@ -5,5 +5,4 @@ package org.example.todobackend.security.jwt;
  *
  * <p>只保存用户 ID，不保存用户名、密码或令牌本身。</p>
  */
-public record JwtPrincipal(String userId) {
-}
+public record JwtPrincipal(String userId) {}

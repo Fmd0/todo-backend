@@ -41,18 +41,20 @@ import java.util.UUID;
 public class TaskServiceImpl implements TaskService {
 
     private static final String TASK_NOT_FOUND_MESSAGE = "任务不存在";
+
     private static final String UNAUTHORIZED_MESSAGE = "登录已失效，请重新登录";
+
     private static final long MIN_UPDATED_AT_ADVANCE_MILLIS = 1L;
 
     private final TaskMapper taskMapper;
+
     private final TaskConverter taskConverter;
+
     private final UserService userService;
+
     private final Clock clock;
 
-    public TaskServiceImpl(TaskMapper taskMapper,
-                           TaskConverter taskConverter,
-                           UserService userService,
-                           Clock clock) {
+    public TaskServiceImpl(TaskMapper taskMapper, TaskConverter taskConverter, UserService userService, Clock clock) {
         this.taskMapper = taskMapper;
         this.taskConverter = taskConverter;
         this.userService = userService;
@@ -67,11 +69,8 @@ public class TaskServiceImpl implements TaskService {
         LocalDate taskDate = TaskFieldRules.date(date, errors);
         throwIfErrors(errors);
 
-        List<Task> tasks = taskMapper.selectList(Wrappers.<Task>lambdaQuery()
-                .eq(Task::getUserId, userId)
-                .eq(Task::getTaskDate, taskDate)
-                .orderByAsc(Task::getCreatedAt)
-                .orderByAsc(Task::getId));
+        List<Task> tasks = taskMapper.selectList(Wrappers.<Task>lambdaQuery().eq(Task::getUserId, userId).eq(
+            Task::getTaskDate, taskDate).orderByAsc(Task::getCreatedAt).orderByAsc(Task::getId));
         return tasks.stream().map(taskConverter::toResponse).toList();
     }
 
@@ -117,17 +116,13 @@ public class TaskServiceImpl implements TaskService {
 
         TaskValues values = validate(request);
         LocalDateTime updatedAt = nextUpdatedAt(task.getUpdatedAt());
-        LambdaUpdateWrapper<Task> updateWrapper = Wrappers.<Task>lambdaUpdate()
-                .eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId)
-                .set(Task::getTitle, values.title())
-                .set(Task::getDurationMinutes, values.durationMinutes())
-                .set(Task::getTimeType, values.timeType())
-                .set(Task::getTaskDate, values.date())
-                .set(Task::getEmoji, values.emoji())
-                .set(Task::getIconTone, values.iconTone())
-                .set(Task::getNotes, values.notes())
-                .set(Task::getUpdatedAt, updatedAt);
+        LambdaUpdateWrapper<Task> updateWrapper = Wrappers.<Task>lambdaUpdate().eq(Task::getId, taskId).eq(
+            Task::getUserId, userId).set(Task::getTitle, values.title()).set(Task::getDurationMinutes,
+                                                                             values.durationMinutes()).set(
+            Task::getTimeType, values.timeType()).set(Task::getTaskDate, values.date()).set(Task::getEmoji,
+                                                                                            values.emoji()).set(
+            Task::getIconTone, values.iconTone()).set(Task::getNotes, values.notes()).set(Task::getUpdatedAt,
+                                                                                          updatedAt);
 
         int updatedRows = taskMapper.update(null, updateWrapper);
         if (updatedRows == 0) {
@@ -151,9 +146,8 @@ public class TaskServiceImpl implements TaskService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(String userId, String taskId) {
         requireUser(userId);
-        int deletedRows = taskMapper.delete(Wrappers.<Task>lambdaQuery()
-                .eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId));
+        int deletedRows = taskMapper.delete(
+            Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
         if (deletedRows == 0) {
             throw taskNotFound();
         }
@@ -178,13 +172,12 @@ public class TaskServiceImpl implements TaskService {
         long requiredSeconds = (long) task.getDurationMinutes() * 60L;
         boolean completed = task.isCompleted() || newFocusedSeconds >= requiredSeconds;
         taskMapper.update(null, Wrappers.<Task>lambdaUpdate()
-                .eq(Task::getId, task.getId())
-                .eq(Task::getUserId, userId)
-                .set(Task::getFocusedSeconds, newFocusedSeconds)
-                .set(Task::isCompleted, completed)
-                .set(Task::getUpdatedAt, now));
-        return Optional.of(new FocusTaskInfo(task.getId(), task.getDurationMinutes(),
-                newFocusedSeconds, completed));
+            .eq(Task::getId, task.getId())
+            .eq(Task::getUserId, userId)
+            .set(Task::getFocusedSeconds, newFocusedSeconds)
+            .set(Task::isCompleted, completed)
+            .set(Task::getUpdatedAt, now));
+        return Optional.of(new FocusTaskInfo(task.getId(), task.getDurationMinutes(), newFocusedSeconds, completed));
     }
 
     @Override
@@ -193,9 +186,8 @@ public class TaskServiceImpl implements TaskService {
         if (taskId == null || taskId.isBlank()) {
             return Optional.empty();
         }
-        Task task = taskMapper.selectOne(Wrappers.<Task>lambdaQuery()
-                .eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId));
+        Task task = taskMapper.selectOne(
+            Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
         return Optional.ofNullable(task).map(this::toFocusTaskInfo);
     }
 
@@ -205,17 +197,15 @@ public class TaskServiceImpl implements TaskService {
         if (taskId == null || taskId.isBlank()) {
             return Optional.empty();
         }
-        Task task = taskMapper.selectOne(Wrappers.<Task>lambdaQuery()
-                .eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId));
-        return Optional.ofNullable(task).map(value -> new FocusTaskSummary(
-                value.getId(), value.getTitle(), value.getEmoji(), value.getIconTone(),
-                value.getDurationMinutes(), value.getFocusedSeconds(), value.isCompleted()));
+        Task task = taskMapper.selectOne(
+            Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
+        return Optional.ofNullable(task).map(
+            value -> new FocusTaskSummary(value.getId(), value.getTitle(), value.getEmoji(), value.getIconTone(),
+                                          value.getDurationMinutes(), value.getFocusedSeconds(), value.isCompleted()));
     }
 
     private FocusTaskInfo toFocusTaskInfo(Task task) {
-        return new FocusTaskInfo(task.getId(), task.getDurationMinutes(),
-                task.getFocusedSeconds(), task.isCompleted());
+        return new FocusTaskInfo(task.getId(), task.getDurationMinutes(), task.getFocusedSeconds(), task.isCompleted());
     }
 
     private void requireUser(String userId) {
@@ -229,16 +219,14 @@ public class TaskServiceImpl implements TaskService {
         if (taskId == null || taskId.isBlank()) {
             return null;
         }
-        return taskMapper.selectOne(Wrappers.<Task>lambdaQuery()
-                .eq(Task::getId, taskId)
-                .eq(Task::getUserId, userId));
+        return taskMapper.selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
     }
 
     private TaskValues validate(TaskSaveRequest request) {
         Map<String, String> errors = new LinkedHashMap<>();
         String title = TaskFieldRules.title(request == null ? null : request.title(), errors);
-        Integer durationMinutes = TaskFieldRules.durationMinutes(
-                request == null ? null : request.durationMinutes(), errors);
+        Integer durationMinutes = TaskFieldRules.durationMinutes(request == null ? null : request.durationMinutes(),
+                                                                 errors);
         String timeType = TaskFieldRules.timeType(request == null ? null : request.timeType(), errors);
         LocalDate date = TaskFieldRules.date(request == null ? null : request.date(), errors);
         String emoji = TaskFieldRules.emoji(request == null ? null : request.emoji(), errors);
@@ -275,12 +263,6 @@ public class TaskServiceImpl implements TaskService {
         return candidate;
     }
 
-    private record TaskValues(String title,
-                              int durationMinutes,
-                              String timeType,
-                              LocalDate date,
-                              String emoji,
-                              String iconTone,
-                              String notes) {
-    }
+    private record TaskValues(String title, int durationMinutes, String timeType, LocalDate date, String emoji,
+                              String iconTone, String notes) {}
 }

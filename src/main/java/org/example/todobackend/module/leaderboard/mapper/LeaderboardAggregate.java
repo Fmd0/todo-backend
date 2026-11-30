@@ -11,7 +11,10 @@ import lombok.Setter;
 public class LeaderboardAggregate {
 
     private String userId;
+
     private long focusSeconds;
+
     private String nickname;
+
     private String avatarId;
 }

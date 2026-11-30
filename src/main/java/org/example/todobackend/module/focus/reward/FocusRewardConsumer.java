@@ -17,17 +17,15 @@ import org.springframework.util.StringUtils;
 public class FocusRewardConsumer {
 
     private final ObjectMapper objectMapper;
+
     private final FocusRewardConsumerService consumerService;
 
-    public FocusRewardConsumer(ObjectMapper objectMapper,
-                               FocusRewardConsumerService consumerService) {
+    public FocusRewardConsumer(ObjectMapper objectMapper, FocusRewardConsumerService consumerService) {
         this.objectMapper = objectMapper;
         this.consumerService = consumerService;
     }
 
-    @KafkaListener(
-            topics = "${app.focus.kafka.topic:focus.settled}",
-            groupId = "${app.focus.kafka.consumer-group:focus-reward-consumer}")
+    @KafkaListener(topics = "${app.focus.kafka.topic:focus.settled}", groupId = "${app.focus.kafka.consumer-group:focus-reward-consumer}")
     public void onMessage(ConsumerRecord<String, String> record, Acknowledgment acknowledgment) {
         FocusSettledEvent event;
         try {
@@ -37,12 +35,9 @@ public class FocusRewardConsumer {
             acknowledgment.acknowledge();
             return;
         }
-        if (event.schemaVersion() != 1
-                || event.deltaSeconds() <= 0
-                || !StringUtils.hasText(event.eventId())
-                || !StringUtils.hasText(event.userId())
-                || !StringUtils.hasText(event.sessionId())
-                || event.settledAt() == null) {
+        if (event.schemaVersion() != 1 || event.deltaSeconds() <= 0 || !StringUtils.hasText(
+            event.eventId()) || !StringUtils.hasText(event.userId()) || !StringUtils.hasText(
+            event.sessionId()) || event.settledAt() == null) {
             log.warn("focus reward invalid event skipped, eventId={}", event.eventId());
             acknowledgment.acknowledge();
             return;

@@ -11,7 +11,9 @@ import org.springframework.context.annotation.Configuration;
  * MyBatis-Plus 配置。
  */
 @Configuration
-@MapperScan({"org.example.todobackend.module.user.mapper", "org.example.todobackend.module.task.mapper", "org.example.todobackend.module.mall.mapper", "org.example.todobackend.module.focus.mapper", "org.example.todobackend.module.leaderboard.mapper"})
+@MapperScan({"org.example.todobackend.module.user.mapper", "org.example.todobackend.module.task.mapper",
+             "org.example.todobackend.module.mall.mapper", "org.example.todobackend.module.focus.mapper",
+             "org.example.todobackend.module.leaderboard.mapper"})
 public class MybatisPlusConfig {
 
     @Bean

@@ -21,11 +21,8 @@ public record ErrorResponse(ErrorBody error) {
      * @param fields  字段名到中文提示的映射，非字段级错误时为 {@code null}
      */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    public record ErrorBody(
-            String code,
-            String message,
-            @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> fields) {
-    }
+    public record ErrorBody(String code, String message,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> fields) {}
 
     public static ErrorResponse of(ErrorCode errorCode, String message) {
         return new ErrorResponse(new ErrorBody(errorCode.code(), message, null));

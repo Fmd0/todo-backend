@@ -65,8 +65,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException exception) {
         Map<String, String> fields = new LinkedHashMap<>();
-        exception.getConstraintViolations().forEach(violation ->
-                fields.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
+        exception.getConstraintViolations().forEach(
+            violation -> fields.putIfAbsent(violation.getPropertyPath().toString(), violation.getMessage()));
         String message = fields.values().stream().findFirst().orElse(ErrorCode.VALIDATION_ERROR.message());
         return build(ErrorCode.VALIDATION_ERROR, message, fields);
     }
@@ -130,20 +130,18 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> build(ErrorCode errorCode, String message, Map<String, String> fields) {
-        ErrorResponse response = fields == null || fields.isEmpty()
-                ? ErrorResponse.of(errorCode, message)
-                : ErrorResponse.of(errorCode, message, fields);
-        return ResponseEntity.status(errorCode.status())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(response);
+        ErrorResponse response = fields == null || fields.isEmpty() ? ErrorResponse.of(errorCode, message)
+            : ErrorResponse.of(errorCode, message, fields);
+        return ResponseEntity.status(errorCode.status()).contentType(MediaType.APPLICATION_JSON).body(response);
     }
 
     private String firstFieldName(MismatchedInputException exception) {
-        return exception.getPath().stream()
-                .map(JsonMappingException.Reference::getFieldName)
-                .filter(Objects::nonNull)
-                .findFirst()
-                .orElse(null);
+        return exception.getPath()
+            .stream()
+            .map(JsonMappingException.Reference::getFieldName)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(null);
     }
 
     private String typeErrorMessage(String field) {

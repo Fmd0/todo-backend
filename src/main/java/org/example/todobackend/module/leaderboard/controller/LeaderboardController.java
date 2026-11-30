@@ -33,10 +33,8 @@ public class LeaderboardController {
 
     @Operation(summary = "获取排行榜", description = "period 默认为 daily；只读取当前周期 Redis 缓存")
     @GetMapping
-    public LeaderboardResponse get(
-            @AuthenticationPrincipal JwtPrincipal principal,
-            @Parameter(description = "daily 或 weekly", example = "daily")
-            @RequestParam(value = "period", defaultValue = "daily") String period) {
+    public LeaderboardResponse get(@AuthenticationPrincipal JwtPrincipal principal,
+                                   @Parameter(description = "daily 或 weekly", example = "daily") @RequestParam(value = "period", defaultValue = "daily") String period) {
         return leaderboardService.get(userIdOf(principal), period);
     }
 

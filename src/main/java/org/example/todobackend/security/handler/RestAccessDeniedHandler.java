@@ -25,13 +25,12 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
     }
 
     @Override
-    public void handle(HttpServletRequest request,
-                       HttpServletResponse response,
+    public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException accessDeniedException) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(),
-                ErrorResponse.of(ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.message()));
+                                ErrorResponse.of(ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.message()));
     }
 }
