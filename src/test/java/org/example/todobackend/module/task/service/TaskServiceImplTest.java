@@ -12,6 +12,7 @@ import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
 import org.example.todobackend.module.task.mapper.TaskMapper;
+import org.example.todobackend.module.task.service.ActiveFocusChecker;
 import org.example.todobackend.module.task.service.impl.TaskServiceImpl;
 import org.example.todobackend.module.user.service.UserService;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,6 +52,8 @@ class TaskServiceImplTest {
     private TaskMapper taskMapper;
     @Mock
     private UserService userService;
+    @Mock
+    private ActiveFocusChecker activeFocusChecker;
 
     private TaskServiceImpl taskService;
 
@@ -62,7 +65,8 @@ class TaskServiceImplTest {
     @BeforeEach
     void setUp() {
         TaskConverter converter = Mappers.getMapper(TaskConverter.class);
-        taskService = new TaskServiceImpl(taskMapper, converter, userService, Clock.fixed(NOW, ZoneOffset.UTC));
+        taskService = new TaskServiceImpl(taskMapper, converter, userService, activeFocusChecker,
+                                                       Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -250,6 +254,8 @@ class TaskServiceImplTest {
 
         taskService.delete(USER_ID, TASK_ID);
 
+        verify(userService).lockUser(USER_ID);
+        verify(activeFocusChecker).isTaskInActiveFocus(USER_ID, TASK_ID);
         verify(taskMapper).delete(any());
     }
 
@@ -264,12 +270,25 @@ class TaskServiceImplTest {
 
     @Test
     void deleteRejectsMissingUser() {
-        when(userService.getCurrentUser(USER_ID))
-                .thenThrow(new BusinessException(ErrorCode.UNAUTHORIZED, "登录已失效，请重新登录"));
+        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.UNAUTHORIZED, "登录已失效，请重新登录"))
+                .when(userService).lockUser(USER_ID);
 
         assertThatThrownBy(() -> taskService.delete(USER_ID, TASK_ID))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        verify(taskMapper, never()).delete(any());
+    }
+
+    @Test
+    void deleteRejectsTaskInActiveFocus() {
+        when(activeFocusChecker.isTaskInActiveFocus(USER_ID, TASK_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> taskService.delete(USER_ID, TASK_ID))
+                .isInstanceOfSatisfying(BusinessException.class, exception -> {
+                    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.TASK_IN_ACTIVE_FOCUS);
+                    assertThat(exception.getMessage()).isEqualTo("任务正在专注中，无法删除");
+                });
 
         verify(taskMapper, never()).delete(any());
     }

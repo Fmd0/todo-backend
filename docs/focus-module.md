@@ -68,14 +68,14 @@
 
 状态：`running`、`paused`、`completed`、`terminated`。
 
-结束原因：`normal`、`user_terminated`、`new_session`、`task_deleted`。
+结束原因：`normal`、`user_terminated`、`new_session`；`task_deleted` 仅保留用于历史数据兼容，正常流程不再产生。
 
 - 所有结算使用服务端时间；一次请求只取一次，响应返回 `serverTime`。
 - 运行段结算：`delta = min(max(0, floor((now-lastResumeAt)/1s)), planned-accumulated)`；`lastResumeAt += delta`，`lastHeartbeatAt = now`。
 - 不足 1 秒的余量在心跳时保留；暂停、终止、完成时不再累计。
 - 达到计划时长：心跳/暂停返回 `completed`/`normal`；终止仍按 `user_terminated` 结束。
 - 完成容差：`max(1, plannedSeconds - 2)`；不足返回 `409 FOCUS_NOT_COMPLETE`，不写会话、任务或指针。
-- `paused` 调用完成返回 `409 FOCUS_NOT_RUNNING`；任务缺失优先，按 `task_deleted` 终止。
+- `paused` 调用完成返回 `409 FOCUS_NOT_RUNNING`。
 - 终态操作幂等：再次调用任何操作返回当前终态，不重复结算或更新任务。
 
 ## 3. 任务结算
@@ -83,7 +83,7 @@
 - 任务专注通过 `TaskService.settleFocus` 在同一事务内锁定任务并累加 `focused_seconds`。
 - 任务当前 `durationMinutes × 60` 为完成阈值；达到时置 `completed = true`，刷新 `updated_at`。
 - `delta = 0` 只做任务存在性检查与锁定，不更新任务。
-- 任务缺失时，会话按 `task_deleted` 终止；不重建任务，不更新任务。
+- 任务存在活跃专注会话时禁止删除，因此结算时任务必然存在；专注流程不再处理任务缺失。
 - 任务完成与会话完成相互独立；`plannedSeconds` 小于剩余任务时长时，会话可完成而 `taskCompleted = false`。
 
 ## 4. 并发与锁顺序
@@ -165,11 +165,11 @@ app:
 
 | 测试 | 覆盖内容 |
 | --- | --- |
-| `FocusServiceTest` | 开始、旧会话替换、心跳、暂停、继续、终止、完成容差、任务缺失、终态幂等、活跃查询 |
+| `FocusServiceTest` | 开始、旧会话替换、心跳、暂停、继续、终止、完成容差、终态幂等、活跃查询 |
 | `FocusTimeoutServiceTest` | 20 秒阈值、paused 不扫描、终态/不存在跳过、置 paused 且不结算 |
 | `FocusTimeoutScannerTest` | 逐会话处理、单条失败不影响其他、扫描异常不外抛 |
 | `ScheduledTaskAnnotationsTest` | 超时扫描等定时任务必须绑定专属 scheduler 并配置唯一 ShedLock 锁 |
 | `FocusApiWebMvcTest` | 七个接口状态码、JSON 字段、401/404/409/422、活跃查询空态/任务摘要、内部字段不返回 |
-| `FocusApiIntegrationTest` | Testcontainers + MySQL：任务结算、暂停/继续、任务删除、用户隔离、自动暂停、活跃查询 |
+| `FocusApiIntegrationTest` | Testcontainers + MySQL：任务结算、暂停/继续、活跃会话阻止任务删除、用户隔离、自动暂停、活跃查询 |
 
 集成测试默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行；测试只使用 Testcontainers 临时库。

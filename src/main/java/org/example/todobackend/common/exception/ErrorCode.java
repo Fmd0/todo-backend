@@ -16,6 +16,8 @@ public enum ErrorCode {
 
     TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "TASK_NOT_FOUND", "任务不存在"),
 
+    TASK_IN_ACTIVE_FOCUS(HttpStatus.CONFLICT, "TASK_IN_ACTIVE_FOCUS", "任务正在专注中，无法删除"),
+
     MALL_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "MALL_ITEM_NOT_FOUND", "礼品不存在"),
 
     INSUFFICIENT_POINTS(HttpStatus.CONFLICT, "INSUFFICIENT_POINTS", "积分不足"),

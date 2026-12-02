@@ -166,14 +166,6 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
-        if (taskMissing(session, taskInfo)) {
-            if (isRunning(session)) {
-                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
 
         if (isPaused(session)) {
             return response(session, taskCompleted(taskInfo), now);
@@ -203,14 +195,6 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
-        if (taskMissing(session, taskInfo)) {
-            if (isRunning(session)) {
-                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
         if (isPaused(session)) {
             return response(session, taskCompleted(taskInfo), now);
         }
@@ -241,14 +225,6 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
-        if (taskMissing(session, taskInfo)) {
-            if (isRunning(session)) {
-                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
         if (isPaused(session)) {
             session.setStatus(FocusSession.STATUS_RUNNING);
             session.setLastResumeAt(now);
@@ -271,14 +247,6 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
-        if (taskMissing(session, taskInfo)) {
-            if (isRunning(session)) {
-                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
 
         long delta = isRunning(session) ? calculateDelta(session, now) : 0;
         Optional<FocusTaskInfo> settled = settleTask(session, userId, delta, now, taskInfo);
@@ -302,14 +270,6 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
-        if (taskMissing(session, taskInfo)) {
-            if (isRunning(session)) {
-                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
         if (isPaused(session)) {
             throw new BusinessException(ErrorCode.FOCUS_NOT_RUNNING, ErrorCode.FOCUS_NOT_RUNNING.message());
         }
@@ -333,25 +293,15 @@ public class FocusServiceImpl implements FocusService {
             return;
         }
 
-        boolean taskMissing = false;
-        Optional<FocusTaskInfo> taskInfo = Optional.empty();
-        if (old.getTaskId() != null) {
-            taskInfo = taskService.settleFocus(userId, old.getTaskId(), 0, now);
-            taskMissing = taskInfo.isEmpty();
-        }
-
         long delta = isRunning(old) ? calculateDelta(old, now) : 0;
-        if (!taskMissing && old.getTaskId() != null) {
-            settleTask(old, userId, delta, now, taskInfo);
+        if (old.getTaskId() != null) {
+            taskService.settleFocus(userId, old.getTaskId(), delta, now);
         }
         if (isRunning(old)) {
-            recordDelta(old, delta, now,
-                        taskMissing ? FocusOutboxCause.TASK_DELETED : FocusOutboxCause.START_REPLACED);
+            recordDelta(old, delta, now, FocusOutboxCause.START_REPLACED);
         }
 
-        if (taskMissing) {
-            endSession(old, FocusSession.STATUS_TERMINATED, FocusSession.REASON_TASK_DELETED, now);
-        } else if (isRunning(old) && old.getAccumulatedSeconds() >= old.getPlannedSeconds()) {
+        if (isRunning(old) && old.getAccumulatedSeconds() >= old.getPlannedSeconds()) {
             endSession(old, FocusSession.STATUS_COMPLETED, FocusSession.REASON_NORMAL, now);
         } else {
             endSession(old, FocusSession.STATUS_TERMINATED, FocusSession.REASON_NEW_SESSION, now);

@@ -72,7 +72,6 @@ Authorization: Bearer <accessToken>
 | 完成结算 | `complete` |
 | 运行中终止 | `terminate` |
 | 开始新会话替换旧运行会话 | `start_replaced` |
-| 任务缺失导致终止 | `task_deleted` |
 
 `resume`、新会话创建、自动暂停、终态重复调用、`deltaSeconds = 0` 均不产生事件。
 

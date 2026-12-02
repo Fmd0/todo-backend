@@ -28,4 +28,15 @@ public interface FocusSessionMapper extends BaseMapper<FocusSession> {
         ORDER BY last_heartbeat_at
         """)
     List<String> selectTimedOutSessionIds(@Param("threshold") LocalDateTime threshold);
+
+    @Select("""
+        SELECT EXISTS(
+            SELECT 1
+            FROM focus_sessions
+            WHERE user_id = #{userId}
+              AND task_id = #{taskId}
+              AND status IN ('running', 'paused')
+        )
+        """)
+    boolean existsActiveByTask(@Param("userId") String userId, @Param("taskId") String taskId);
 }

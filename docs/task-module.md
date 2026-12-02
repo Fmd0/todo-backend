@@ -89,8 +89,9 @@
 `DELETE /api/tasks/{id}`
 
 - 物理删除，成功 `204`，无响应体。
+- 任务存在活跃专注会话（`running`/`paused`）时禁止删除，返回 `409 TASK_IN_ACTIVE_FOCUS`。
 - 删除不存在或不属于当前用户的任务返回 `404 TASK_NOT_FOUND`；重复删除返回 404。
-- 不级联删除其他数据。
+- 不级联删除其他数据；任务进入终态会话后允许删除，历史会话保留。
 
 ### 2.6 错误响应
 
@@ -110,6 +111,7 @@
 | 400 | `MALFORMED_REQUEST` | 请求体不是合法 JSON 对象或格式不可解析 |
 | 401 | `UNAUTHORIZED` | 令牌缺失、无效、过期或对应用户不存在 |
 | 404 | `TASK_NOT_FOUND` | 任务不存在或不属于当前用户 |
+| 409 | `TASK_IN_ACTIVE_FOCUS` | 任务存在运行中或暂停中的专注会话，禁止删除 |
 | 422 | `VALIDATION_ERROR` | 必填缺失、类型错误、枚举非法、日期非法、长度越界 |
 | 500 | `INTERNAL_ERROR` | 未预期异常 |
 
@@ -167,7 +169,7 @@
 ```text
 org.example.todobackend
 ├── common
-│   ├── exception     # ErrorCode 增加 TASK_NOT_FOUND
+│   ├── exception     # ErrorCode 增加 TASK_NOT_FOUND / TASK_IN_ACTIVE_FOCUS
 │   ├── jackson       # 严格字符串/整数/去空白反序列化
 │   └── config        # MapperScan 增加 task.mapper
 └── module.task
@@ -185,8 +187,8 @@ org.example.todobackend
 | 测试 | 覆盖内容 |
 | --- | --- |
 | `TaskValidationTest` | 标题、时长、时间段、日期、emoji、iconTone、notes 的标准注解边界 |
-| `TaskServiceImplTest` | 创建默认值、全量更新、清空可选字段、专注字段保持、404、用户校验 |
-| `TaskApiWebMvcTest` | HTTP 状态码、JSON 结构、可选字段省略、401/404/422、注解校验、严格整数类型 |
+| `TaskServiceImplTest` | 创建默认值、全量更新、清空可选字段、专注字段保持、404、用户校验、活跃专注禁止删除 |
+| `TaskApiWebMvcTest` | HTTP 状态码、JSON 结构、可选字段省略、401/404/409/422、注解校验、严格整数类型 |
 | `TaskApiIntegrationTest` | Testcontainers + MySQL 全链路：创建、查询、排序、隔离、更新、删除、数据库约束 |
 
 集成测试默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行；测试只使用 Testcontainers 临时数据库，不连接共享 MySQL。

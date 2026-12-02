@@ -15,6 +15,7 @@ import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.entity.Task;
 import org.example.todobackend.module.task.mapper.TaskMapper;
+import org.example.todobackend.module.task.service.ActiveFocusChecker;
 import org.example.todobackend.module.task.service.TaskService;
 import org.example.todobackend.module.user.service.UserService;
 import org.springframework.stereotype.Service;
@@ -48,12 +49,16 @@ public class TaskServiceImpl implements TaskService {
 
     private final UserService userService;
 
+    private final ActiveFocusChecker activeFocusChecker;
+
     private final Clock clock;
 
-    public TaskServiceImpl(TaskMapper taskMapper, TaskConverter taskConverter, UserService userService, Clock clock) {
+    public TaskServiceImpl(TaskMapper taskMapper, TaskConverter taskConverter, UserService userService,
+                           ActiveFocusChecker activeFocusChecker, Clock clock) {
         this.taskMapper = taskMapper;
         this.taskConverter = taskConverter;
         this.userService = userService;
+        this.activeFocusChecker = activeFocusChecker;
         this.clock = clock;
     }
 
@@ -142,7 +147,10 @@ public class TaskServiceImpl implements TaskService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(String userId, String taskId) {
-        requireUser(userId);
+        userService.lockUser(userId);
+        if (activeFocusChecker.isTaskInActiveFocus(userId, taskId)) {
+            throw new BusinessException(ErrorCode.TASK_IN_ACTIVE_FOCUS, ErrorCode.TASK_IN_ACTIVE_FOCUS.message());
+        }
         int deletedRows = taskMapper.delete(
             Wrappers.<Task>lambdaQuery().eq(Task::getId, taskId).eq(Task::getUserId, userId));
         if (deletedRows == 0) {

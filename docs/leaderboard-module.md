@@ -28,7 +28,7 @@ Authorization: Bearer <accessToken>
   - 周榜：本周一 00:00 至下周一 00:00。
 - `focus_seconds = SUM(accumulated_seconds)`，按 `user_id` 聚合；`HAVING SUM(...) >= 60`。
 - `running` 使用最后一次心跳已写入值，不额外补算。
-- 任务专注和自由专注都计入；任务删除不影响已有会话。
+- 任务专注和自由专注都计入；活跃专注期间禁止删除任务，任务终态后可删除且不影响历史会话。
 - 排名按秒数降序；同分按 `user_id` 字典序倒序（Redis ZSet 同分顺序一致）。
 - 前 10 名进入 `entries`；当前用户完整排名单独返回；参与人数为周期内 `>=60` 秒的去重用户数。
 - 当前用户第 1 名不返回 `currentUserPreviousEntry`；无成绩/不足 60 秒不返回两个当前用户字段。

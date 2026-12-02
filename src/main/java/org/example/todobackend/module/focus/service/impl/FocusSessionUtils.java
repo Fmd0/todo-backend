@@ -34,10 +34,6 @@ final class FocusSessionUtils {
             session.getStatus());
     }
 
-    static boolean taskMissing(FocusSession session, Optional<FocusTaskInfo> taskInfo) {
-        return session.getTaskId() != null && taskInfo.isEmpty();
-    }
-
     static boolean taskCompleted(Optional<FocusTaskInfo> taskInfo) {
         return taskInfo.map(FocusTaskInfo::isCompleted).orElse(false);
     }
@@ -59,10 +55,6 @@ final class FocusSessionUtils {
         session.setEndReason(reason);
         session.setEndedAt(now);
         session.setPauseStartedAt(null);
-    }
-
-    static void terminateTaskDeleted(FocusSession session, LocalDateTime now) {
-        endSession(session, FocusSession.STATUS_TERMINATED, FocusSession.REASON_TASK_DELETED, now);
     }
 
     static FocusSessionResponse response(FocusSession session, boolean taskCompleted, LocalDateTime now) {

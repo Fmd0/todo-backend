@@ -28,8 +28,6 @@ public class FocusSession {
 
     public static final String REASON_NEW_SESSION = "new_session";
 
-    public static final String REASON_TASK_DELETED = "task_deleted";
-
     @TableId(value = "id", type = IdType.INPUT)
     private String id;
 

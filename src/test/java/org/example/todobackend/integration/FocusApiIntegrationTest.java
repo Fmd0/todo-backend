@@ -163,7 +163,7 @@ class FocusApiIntegrationTest {
     }
 
     @Test
-    void taskDeletionTerminatesSessionWithoutUpdatingTask() {
+    void taskDeletionIsRejectedWhileSessionIsActive() {
         Auth auth = register();
         TaskFixture task = createTask(auth.getToken(), 30);
         JsonNode started = start(auth.getToken(), Map.of(
@@ -171,15 +171,19 @@ class FocusApiIntegrationTest {
                 "plannedSeconds", 60));
         String sessionId = started.path("id").asText();
 
-        assertThat(deleteTask(auth.getToken(), task.getId()).getStatusCode().value()).isEqualTo(204);
-        JsonNode heartbeat = action(auth.getToken(), sessionId, "heartbeat");
+        ResponseEntity<JsonNode> rejected = deleteTask(auth.getToken(), task.getId());
+        assertThat(rejected.getStatusCode().value()).isEqualTo(409);
+        assertThat(rejected.getBody().path("error").path("code").asText()).isEqualTo("TASK_IN_ACTIVE_FOCUS");
 
-        assertThat(heartbeat.path("status").asText()).isEqualTo("terminated");
-        assertThat(heartbeat.path("endReason").asText()).isEqualTo("task_deleted");
-        assertThat(heartbeat.path("taskCompleted").asBoolean()).isFalse();
-        assertThat(pointerCount(auth.getUserId())).isZero();
+        JsonNode heartbeat = action(auth.getToken(), sessionId, "heartbeat");
+        assertThat(heartbeat.path("status").asText()).isEqualTo("running");
+        assertThat(pointerCount(auth.getUserId())).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tasks WHERE id = ?", Long.class, task.getId())).isZero();
+                "SELECT COUNT(*) FROM tasks WHERE id = ?", Long.class, task.getId())).isEqualTo(1);
+
+        JsonNode terminated = action(auth.getToken(), sessionId, "terminate");
+        assertThat(terminated.path("status").asText()).isEqualTo("terminated");
+        assertThat(deleteTask(auth.getToken(), task.getId()).getStatusCode().value()).isEqualTo(204);
     }
 
     @Test

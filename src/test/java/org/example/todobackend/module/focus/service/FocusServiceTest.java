@@ -239,23 +239,6 @@ class FocusServiceTest {
         assertThat(old.getEndedAt()).isEqualTo(NOW_LOCAL);
     }
 
-    @Test
-    void startTerminatesOldTaskSessionAsTaskDeletedWhenTaskMissing() {
-        FocusSession old = session(OLD_SESSION_ID, "running", TASK_ID, 1800, 0,
-                NOW_LOCAL.minusSeconds(600), null, null, null);
-        when(userActiveFocusMapper.selectById(USER_ID)).thenReturn(pointer(OLD_SESSION_ID));
-        when(focusSessionMapper.selectByIdForUpdate(OLD_SESSION_ID)).thenReturn(old);
-        when(taskService.settleFocus(eq(USER_ID), eq(TASK_ID), anyLong(), any()))
-                .thenReturn(Optional.empty());
-        when(focusSessionMapper.insert(any(FocusSession.class))).thenReturn(1);
-        when(userActiveFocusMapper.insert(any(UserActiveFocus.class))).thenReturn(1);
-
-        focusService.start(USER_ID, new FocusStartRequest(null, 60));
-
-        assertThat(old.getStatus()).isEqualTo("terminated");
-        assertThat(old.getEndReason()).isEqualTo("task_deleted");
-        assertThat(old.getAccumulatedSeconds()).isEqualTo(600);
-    }
 
     @Test
     void startPointerConflictReturns409() {
@@ -342,21 +325,6 @@ class FocusServiceTest {
         verify(userActiveFocusMapper).deleteByUserAndSession(USER_ID, SESSION_ID);
     }
 
-    @Test
-    void heartbeatTaskMissingTerminatesTaskDeleted() {
-        FocusSession session = session(SESSION_ID, "running", TASK_ID, 1800, 0,
-                NOW_LOCAL.minusSeconds(600), null, null, null);
-        when(focusSessionMapper.selectByIdForUpdate(SESSION_ID)).thenReturn(session);
-        when(taskService.settleFocus(eq(USER_ID), eq(TASK_ID), anyLong(), any()))
-                .thenReturn(Optional.empty());
-
-        FocusSessionResponse response = focusService.heartbeat(USER_ID, SESSION_ID);
-
-        assertThat(response.getStatus()).isEqualTo("terminated");
-        assertThat(response.getEndReason()).isEqualTo("task_deleted");
-        assertThat(response.getAccumulatedSeconds()).isEqualTo(600);
-        assertThat(response.isTaskCompleted()).isFalse();
-    }
 
     @Test
     void pauseSettlesAndPausesWithoutDroppingPointer() {

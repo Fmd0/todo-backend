@@ -3,7 +3,7 @@ package org.example.todobackend.module.focus.outbox;
 public enum FocusOutboxCause {
 
     HEARTBEAT("heartbeat"), PAUSE("pause"), COMPLETE("complete"), TERMINATE("terminate"), START_REPLACED(
-        "start_replaced"), TASK_DELETED("task_deleted");
+        "start_replaced");
 
     private final String value;
 

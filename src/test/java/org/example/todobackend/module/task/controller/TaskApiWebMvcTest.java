@@ -331,6 +331,19 @@ class TaskApiWebMvcTest {
     }
 
     @Test
+    void deleteTaskInActiveFocusReturns409() throws Exception {
+        org.mockito.Mockito.doThrow(new BusinessException(
+                        ErrorCode.TASK_IN_ACTIVE_FOCUS, "任务正在专注中，无法删除"))
+                .when(taskService).delete(USER_ID, TASK_ID);
+
+        mockMvc.perform(delete("/api/tasks/" + TASK_ID)
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TASK_IN_ACTIVE_FOCUS"))
+                .andExpect(jsonPath("$.error.message").value("任务正在专注中，无法删除"));
+    }
+
+    @Test
     void deleteNotFoundReturns404() throws Exception {
         org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.TASK_NOT_FOUND, "任务不存在"))
                 .when(taskService).delete(USER_ID, TASK_ID);
