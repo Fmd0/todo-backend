@@ -3,12 +3,9 @@ package org.example.todobackend.module.focus.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.example.todobackend.common.exception.BusinessException;
-import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.focus.dto.FocusStreakResponse;
 import org.example.todobackend.module.focus.dto.WeeklyFocusStatsResponse;
 import org.example.todobackend.module.focus.service.FocusStatsService;
-import org.example.todobackend.security.jwt.JwtPrincipal;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,20 +26,13 @@ public class FocusStatsController {
 
     @Operation(summary = "获取当前自然周专注统计")
     @GetMapping("/focus-stats/weekly")
-    public WeeklyFocusStatsResponse weekly(@AuthenticationPrincipal JwtPrincipal principal) {
-        return focusStatsService.getWeekly(userIdOf(principal));
+    public WeeklyFocusStatsResponse weekly(@AuthenticationPrincipal(expression = "userId") String userId) {
+        return focusStatsService.getWeekly(userId);
     }
 
     @Operation(summary = "获取有效连续专注天数")
     @GetMapping("/focus-streak")
-    public FocusStreakResponse streak(@AuthenticationPrincipal JwtPrincipal principal) {
-        return focusStatsService.getStreak(userIdOf(principal));
-    }
-
-    private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
-        }
-        return principal.getUserId();
+    public FocusStreakResponse streak(@AuthenticationPrincipal(expression = "userId") String userId) {
+        return focusStatsService.getStreak(userId);
     }
 }

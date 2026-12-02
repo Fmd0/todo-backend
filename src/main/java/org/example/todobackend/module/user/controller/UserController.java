@@ -4,12 +4,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.example.todobackend.common.exception.BusinessException;
-import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.user.dto.UpdateProfileRequest;
 import org.example.todobackend.module.user.dto.UserResponse;
 import org.example.todobackend.module.user.service.UserService;
-import org.example.todobackend.security.jwt.JwtPrincipal;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -34,21 +31,14 @@ public class UserController {
 
     @Operation(summary = "获取当前用户信息")
     @GetMapping("/me")
-    public UserResponse getCurrentUser(@AuthenticationPrincipal JwtPrincipal principal) {
-        return userService.getCurrentUser(userIdOf(principal));
+    public UserResponse getCurrentUser(@AuthenticationPrincipal(expression = "userId") String userId) {
+        return userService.getCurrentUser(userId);
     }
 
     @Operation(summary = "更新当前用户资料", description = "只允许修改 nickname 与 avatarId")
     @PatchMapping("/me")
-    public UserResponse updateCurrentUser(@AuthenticationPrincipal JwtPrincipal principal,
+    public UserResponse updateCurrentUser(@AuthenticationPrincipal(expression = "userId") String userId,
                                           @Valid @RequestBody(required = false) UpdateProfileRequest request) {
-        return userService.updateCurrentUser(userIdOf(principal), request);
-    }
-
-    private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
-        }
-        return principal.getUserId();
+        return userService.updateCurrentUser(userId, request);
     }
 }

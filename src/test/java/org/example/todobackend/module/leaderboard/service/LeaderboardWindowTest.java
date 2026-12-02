@@ -20,7 +20,7 @@ class LeaderboardWindowTest {
         LeaderboardWindow window = LeaderboardWindow.of(LeaderboardPeriod.DAILY, NOW);
 
         assertThat(window.getKeySuffix()).isEqualTo("2026-11-27");
-        assertThat(window.getPeriodLabel()).isEqualTo("11月27日 星期五");
+        assertThat(window.periodLabel()).isEqualTo("11月27日 星期五");
         assertThat(window.getStartUtc()).isEqualTo(LocalDateTime.of(2026, 11, 26, 16, 0));
         assertThat(window.getEndUtc()).isEqualTo(LocalDateTime.of(2026, 11, 27, 16, 0));
         assertThat(window.getTtl()).isEqualTo(Duration.ofDays(2));
@@ -33,7 +33,7 @@ class LeaderboardWindowTest {
         LeaderboardWindow window = LeaderboardWindow.of(LeaderboardPeriod.WEEKLY, NOW);
 
         assertThat(window.getKeySuffix()).isEqualTo("2026-11-23");
-        assertThat(window.getPeriodLabel()).isEqualTo("11月23日 - 11月29日");
+        assertThat(window.periodLabel()).isEqualTo("11月23日 - 11月29日");
         assertThat(window.getStartUtc()).isEqualTo(LocalDateTime.of(2026, 11, 22, 16, 0));
         assertThat(window.getEndUtc()).isEqualTo(LocalDateTime.of(2026, 11, 29, 16, 0));
         assertThat(window.getTtl()).isEqualTo(Duration.ofDays(14));

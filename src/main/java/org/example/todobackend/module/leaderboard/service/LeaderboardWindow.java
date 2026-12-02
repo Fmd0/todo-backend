@@ -34,8 +34,6 @@ public class LeaderboardWindow {
 
     private final String keySuffix;
 
-    private final String periodLabel;
-
     private final Duration ttl;
 
     public static LeaderboardWindow of(LeaderboardPeriod period, Instant now) {
@@ -43,13 +41,11 @@ public class LeaderboardWindow {
         LocalDate date = shanghaiNow.toLocalDate();
         if (period == LeaderboardPeriod.DAILY) {
             ZonedDateTime start = date.atStartOfDay(ZONE);
-            return window(period, start, start.plusDays(1), date.toString(), date.format(DAY_LABEL),
-                          Duration.ofDays(2));
+            return window(period, start, start.plusDays(1), date.toString(), Duration.ofDays(2));
         }
         LocalDate monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         ZonedDateTime start = monday.atStartOfDay(ZONE);
-        String label = monday.format(MONTH_DAY) + " - " + monday.plusDays(6).format(MONTH_DAY);
-        return window(period, start, start.plusWeeks(1), monday.toString(), label, Duration.ofDays(14));
+        return window(period, start, start.plusWeeks(1), monday.toString(), Duration.ofDays(14));
     }
 
     public String zsetKey() {
@@ -60,9 +56,17 @@ public class LeaderboardWindow {
         return period.metaKey(keySuffix);
     }
 
+    public String periodLabel() {
+        LocalDate date = startUtc.atOffset(ZoneOffset.UTC).atZoneSameInstant(ZONE).toLocalDate();
+        if (period == LeaderboardPeriod.DAILY) {
+            return date.format(DAY_LABEL);
+        }
+        return date.format(MONTH_DAY) + " - " + date.plusDays(6).format(MONTH_DAY);
+    }
+
     private static LeaderboardWindow window(LeaderboardPeriod period, ZonedDateTime start, ZonedDateTime end,
-                                            String keySuffix, String label, Duration ttl) {
+                                            String keySuffix, Duration ttl) {
         return new LeaderboardWindow(period, LocalDateTime.ofInstant(start.toInstant(), ZoneOffset.UTC),
-                                     LocalDateTime.ofInstant(end.toInstant(), ZoneOffset.UTC), keySuffix, label, ttl);
+                                     LocalDateTime.ofInstant(end.toInstant(), ZoneOffset.UTC), keySuffix, ttl);
     }
 }

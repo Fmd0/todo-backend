@@ -6,12 +6,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
-import org.example.todobackend.common.exception.BusinessException;
-import org.example.todobackend.common.exception.ErrorCode;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.service.TaskService;
-import org.example.todobackend.security.jwt.JwtPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -44,37 +41,32 @@ public class TaskController {
 
     @Operation(summary = "查询某日任务", description = "只返回当前用户该日期的任务，按 createdAt、id 升序")
     @GetMapping
-    public List<TaskResponse> list(@AuthenticationPrincipal JwtPrincipal principal,
+    public List<TaskResponse> list(@AuthenticationPrincipal(expression = "userId") String userId,
                                    @NotBlank(message = "请选择任务日期") @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "任务日期格式不正确") @RequestParam(value = "date", required = false) String date) {
-        return taskService.listByDate(userIdOf(principal), date);
+        return taskService.listByDate(userId, date);
     }
 
     @Operation(summary = "新增任务")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TaskResponse create(@AuthenticationPrincipal JwtPrincipal principal,
+    public TaskResponse create(@AuthenticationPrincipal(expression = "userId") String userId,
                                @Valid @RequestBody(required = false) TaskSaveRequest request) {
-        return taskService.create(userIdOf(principal), request);
+        return taskService.create(userId, request);
     }
 
     @Operation(summary = "全量更新任务")
     @PutMapping("/{id}")
-    public TaskResponse update(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id,
+    public TaskResponse update(@AuthenticationPrincipal(expression = "userId") String userId,
+                               @PathVariable("id") String id,
                                @Valid @RequestBody(required = false) TaskSaveRequest request) {
-        return taskService.update(userIdOf(principal), id, request);
+        return taskService.update(userId, id, request);
     }
 
     @Operation(summary = "删除任务")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable("id") String id) {
-        taskService.delete(userIdOf(principal), id);
-    }
-
-    private String userIdOf(JwtPrincipal principal) {
-        if (principal == null || principal.getUserId() == null || principal.getUserId().isBlank()) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.message());
-        }
-        return principal.getUserId();
+    public void delete(@AuthenticationPrincipal(expression = "userId") String userId,
+                       @PathVariable("id") String id) {
+        taskService.delete(userId, id);
     }
 }

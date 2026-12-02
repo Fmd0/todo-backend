@@ -53,7 +53,7 @@ class FocusOutboxPublisherTest {
     void sendsPendingEventsAndMarksThemSent() {
         FocusOutbox first = event("event-1", "session-1", 10);
         FocusOutbox second = event("event-2", "session-2", 20);
-        when(focusOutboxMapper.selectPending(100)).thenReturn(List.of(first, second));
+        when(focusOutboxMapper.selectPending()).thenReturn(List.of(first, second));
         CompletableFuture<SendResult<String, String>> sent =
                 CompletableFuture.completedFuture(null);
         when(kafkaTemplate.send(anyString(), anyString(), anyString())).thenReturn(sent);
@@ -76,7 +76,7 @@ class FocusOutboxPublisherTest {
     void failedSendIncrementsAttemptsAndStopsBatch() {
         FocusOutbox first = event("event-1", "session-1", 10);
         FocusOutbox second = event("event-2", "session-2", 20);
-        when(focusOutboxMapper.selectPending(100)).thenReturn(List.of(first, second));
+        when(focusOutboxMapper.selectPending()).thenReturn(List.of(first, second));
         CompletableFuture<SendResult<String, String>> failed =
                 CompletableFuture.failedFuture(new RuntimeException("kafka down"));
         when(kafkaTemplate.send(anyString(), anyString(), anyString())).thenReturn(failed);

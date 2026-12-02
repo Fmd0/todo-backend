@@ -18,9 +18,8 @@ public interface FocusOutboxMapper extends BaseMapper<FocusOutbox> {
         FROM focus_outbox
         WHERE status = 'pending'
         ORDER BY created_at ASC, event_id ASC
-        LIMIT #{limit}
         """)
-    List<FocusOutbox> selectPending(@Param("limit") int limit);
+    List<FocusOutbox> selectPending();
 
     @Update("""
         UPDATE focus_outbox

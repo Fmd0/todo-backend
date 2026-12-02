@@ -97,7 +97,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         LeaderboardEntry previous = previousUserId == null ? null : entry(previousUserId, currentRank - 1,
                                                                           zSet.score(zsetKey, previousUserId),
                                                                           metadata.get(previousUserId), false);
-        return new LeaderboardResponse(window.getPeriod().value(), window.getPeriodLabel(), Math.toIntExact(total),
+        return new LeaderboardResponse(window.getPeriod().value(), window.periodLabel(), Math.toIntExact(total),
                                        entries, current, previous);
     }
 
@@ -158,6 +158,6 @@ public class LeaderboardServiceImpl implements LeaderboardService {
     }
 
     private LeaderboardResponse empty(LeaderboardWindow window) {
-        return new LeaderboardResponse(window.getPeriod().value(), window.getPeriodLabel(), 0, List.of(), null, null);
+        return new LeaderboardResponse(window.getPeriod().value(), window.periodLabel(), 0, List.of(), null, null);
     }
 }

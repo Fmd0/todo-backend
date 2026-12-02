@@ -19,8 +19,6 @@ import java.util.List;
 @ConditionalOnProperty(prefix = "app.focus.timeout-scan", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FocusTimeoutScanner {
 
-    private static final int BATCH_SIZE = 100;
-
     private static final long TIMEOUT_SECONDS = 20L;
 
     private final FocusSessionMapper focusSessionMapper;
@@ -41,8 +39,7 @@ public class FocusTimeoutScanner {
     public void scan() {
         try {
             LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS);
-            List<String> sessionIds = focusSessionMapper.selectTimedOutSessionIds(now.minusSeconds(TIMEOUT_SECONDS),
-                                                                                  BATCH_SIZE);
+            List<String> sessionIds = focusSessionMapper.selectTimedOutSessionIds(now.minusSeconds(TIMEOUT_SECONDS));
             for (String sessionId : sessionIds) {
                 try {
                     focusTimeoutService.pauseIfStale(sessionId, now);

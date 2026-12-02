@@ -84,8 +84,8 @@ outbox 插入与会话/任务更新同一事务；插入失败整体回滚。专
 - 专属 `TaskScheduler` Bean：`focusOutboxTaskScheduler`，`ThreadPoolTaskScheduler`，线程数 1，线程名前缀 `focus-outbox-`，由 `FocusSchedulerConfig` 提供。
 - `@Scheduled(scheduler = "focusOutboxTaskScheduler", fixedDelayString = "1000")`。
 - `@SchedulerLock(name = "focus-outbox-publish", lockAtMostFor = 10m)`：多实例部署时同一时刻只有一个实例执行发布。
-- 每轮最多 100 条 `pending`，按 `created_at,event_id` 升序。
-- Kafka key 为 `userId`；发送成功置 `sent`、`sent_at`；失败仅 `attempts+1` 并停止当前批次。
+- 每轮读取全部 `pending`，按 `created_at,event_id` 升序。
+- Kafka key 为 `userId`；发送成功置 `sent`、`sent_at`；失败仅 `attempts+1` 并停止本轮剩余事件。
 - 已发送事件 7 天后清理；清理失败不影响业务。
 - Kafka 发送成功但标记失败时，下一轮重复发送，由消费者兜底。
 
@@ -165,7 +165,7 @@ ShedLock 与超时扫描共用 Redis，键格式 `shedlock:<environment>:<lockNa
 - `FocusStatsServiceImplTest`：周 7 天、上一周、空数据、有效/过期连续天数。
 - `FocusRewardConsumerServiceTest`：119/120、同日均不重复、昨天累加、断签重置、乱序、重复事件。
 - `FocusOutboxRecorderTest`：正增量写事件、零增量不写、插入失败抛出。
-- `FocusOutboxPublisherTest`：发送并置 sent、失败 attempts 并停止批次、成功批次清理已发送事件。
+- `FocusOutboxPublisherTest`：发送并置 sent、失败 attempts 并停止本轮、成功后清理已发送事件。
 - `ScheduledTaskAnnotationsTest`：所有定时任务必须绑定专属 scheduler 并配置唯一 ShedLock 锁。
 - `FocusRewardConsumerTest`：合法 ack、非法 delta、服务失败不 ack、坏 JSON ack。
 - `FocusStatsApiWebMvcTest`：401、周统计、连续天数。

@@ -102,7 +102,7 @@
 
 ## 5. 心跳超时自动暂停
 
-- 每 10 秒扫描一次；条件为 `status = running AND last_heartbeat_at < now - 20s`（严格超过 20 秒）。
+- 每 10 秒扫描一次，读取全部符合条件 `status = running AND last_heartbeat_at < now - 20s` 的会话（严格超过 20 秒）。
 - `paused` 不参与扫描；不会再次暂停或自动恢复。
 - 每条会话独立事务：锁定会话、重新校验 `running` 且仍超阈值、置 `paused`、`pause_started_at = now`。
 - **不结算、不更新任务、不设置 `ended_at`/`end_reason`、不删除活跃指针**；`accumulated_seconds`、任务 `focused_seconds`/`completed`/`updated_at` 停留在最后一次心跳结算结果。

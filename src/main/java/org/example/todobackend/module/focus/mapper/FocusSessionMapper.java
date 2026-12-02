@@ -26,7 +26,6 @@ public interface FocusSessionMapper extends BaseMapper<FocusSession> {
         WHERE status = 'running'
           AND last_heartbeat_at < #{threshold}
         ORDER BY last_heartbeat_at
-        LIMIT #{limit}
         """)
-    List<String> selectTimedOutSessionIds(@Param("threshold") LocalDateTime threshold, @Param("limit") int limit);
+    List<String> selectTimedOutSessionIds(@Param("threshold") LocalDateTime threshold);
 }

@@ -23,8 +23,6 @@ import java.util.concurrent.TimeUnit;
 @ConditionalOnProperty(prefix = "app.focus.outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class FocusOutboxPublisher {
 
-    private static final int BATCH_SIZE = 100;
-
     private static final long SEND_TIMEOUT_SECONDS = 5L;
 
     private final FocusOutboxMapper focusOutboxMapper;
@@ -51,7 +49,7 @@ public class FocusOutboxPublisher {
     @SchedulerLock(name = "focus-outbox-publish", lockAtMostFor = "PT10M")
     public void publish() {
         try {
-            List<FocusOutbox> events = focusOutboxMapper.selectPending(BATCH_SIZE);
+            List<FocusOutbox> events = focusOutboxMapper.selectPending();
             for (FocusOutbox event : events) {
                 publishOne(event);
             }

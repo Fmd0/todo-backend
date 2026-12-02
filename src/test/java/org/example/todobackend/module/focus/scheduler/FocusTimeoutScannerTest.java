@@ -15,7 +15,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -43,7 +42,7 @@ class FocusTimeoutScannerTest {
 
     @Test
     void processesEachCandidate() {
-        when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
+        when(focusSessionMapper.selectTimedOutSessionIds(any()))
                 .thenReturn(List.of("session-1", "session-2"));
         when(focusTimeoutService.pauseIfStale(anyString(), any())).thenReturn(true);
 
@@ -54,7 +53,7 @@ class FocusTimeoutScannerTest {
 
     @Test
     void oneFailedSessionDoesNotStopTheRound() {
-        when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
+        when(focusSessionMapper.selectTimedOutSessionIds(any()))
                 .thenReturn(List.of("session-1", "session-2"));
         when(focusTimeoutService.pauseIfStale(eq("session-1"), any()))
                 .thenThrow(new RuntimeException("boom"));
@@ -67,7 +66,7 @@ class FocusTimeoutScannerTest {
 
     @Test
     void scanFailureDoesNotPropagate() {
-        when(focusSessionMapper.selectTimedOutSessionIds(any(), anyInt()))
+        when(focusSessionMapper.selectTimedOutSessionIds(any()))
                 .thenThrow(new RuntimeException("db down"));
 
         assertDoesNotThrow(scanner::scan);

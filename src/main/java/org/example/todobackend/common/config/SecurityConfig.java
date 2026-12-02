@@ -4,9 +4,9 @@ import org.example.todobackend.security.filter.JwtAuthenticationFilter;
 import org.example.todobackend.security.handler.RestAccessDeniedHandler;
 import org.example.todobackend.security.handler.RestAuthenticationEntryPoint;
 import org.example.todobackend.security.jwt.JwtProperties;
+import org.example.todobackend.security.jwt.JwtTokenProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -34,9 +34,10 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtAuthenticationFilter,
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenProvider jwtTokenProvider,
                                                    RestAuthenticationEntryPoint authenticationEntryPoint,
                                                    RestAccessDeniedHandler accessDeniedHandler) throws Exception {
+        JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtTokenProvider);
         http.csrf(AbstractHttpConfigurer::disable).cors(Customizer.withDefaults()).sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).requestCache(
             requestCache -> requestCache.disable()).formLogin(AbstractHttpConfigurer::disable).httpBasic(
@@ -50,15 +51,6 @@ public class SecurityConfig {
             .anyRequest()
             .authenticated()).addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
-    }
-
-    @Bean
-    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
-        JwtAuthenticationFilter jwtAuthenticationFilter) {
-        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(
-            jwtAuthenticationFilter);
-        registration.setEnabled(false);
-        return registration;
     }
 
     @Bean
