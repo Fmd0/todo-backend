@@ -58,11 +58,10 @@ Authorization: Bearer <accessToken>
 
 ## 3. 结算与 outbox
 
-`FocusOutboxRecorder` 在专注结算事务中：
+专注结算事务中，`FocusServiceImpl` 负责更新会话累计值与时间字段；`FocusOutboxRecorder` 只负责记录事件，不修改会话：
 
-1. 将实际 `deltaSeconds` 加到会话累计值。
-2. `deltaSeconds > 0` 时插入 `focus_outbox`；
-3. 事件 `eventId` 生成后不变；`settledAt` 为服务端结算时间。
+1. `deltaSeconds > 0` 时插入 `focus_outbox`；
+2. 事件 `eventId` 生成后不变；`settledAt` 为服务端结算时间。
 
 产生事件的位置：
 
@@ -164,7 +163,7 @@ ShedLock 与超时扫描共用 Redis，键格式 `shedlock:<environment>:<lockNa
 
 - `FocusStatsServiceImplTest`：周 7 天、上一周、空数据、有效/过期连续天数。
 - `FocusRewardConsumerServiceTest`：119/120、同日均不重复、昨天累加、断签重置、乱序、重复事件。
-- `FocusOutboxRecorderTest`：正增量写事件、零增量不写、插入失败抛出。
+- `FocusOutboxRecorderTest`：正增量写事件且不修改会话、零增量不写、插入失败抛出。
 - `FocusOutboxPublisherTest`：发送并置 sent、失败 attempts 并停止本轮、成功后清理已发送事件。
 - `ScheduledTaskAnnotationsTest`：所有定时任务必须绑定专属 scheduler 并配置唯一 ShedLock 锁。
 - `FocusRewardConsumerTest`：合法 ack、非法 delta、服务失败不 ack、坏 JSON ack。

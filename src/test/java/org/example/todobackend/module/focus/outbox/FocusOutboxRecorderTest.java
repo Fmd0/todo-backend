@@ -30,16 +30,17 @@ class FocusOutboxRecorderTest {
     private FocusOutboxMapper focusOutboxMapper;
 
     @Test
-    void positiveDeltaUpdatesSessionAndWritesOutbox() {
+    void positiveDeltaWritesOutboxWithoutTouchingSession() {
         when(focusOutboxMapper.insert(any(FocusOutbox.class))).thenReturn(1);
         FocusOutboxRecorder recorder = new FocusOutboxRecorder(focusOutboxMapper);
-        FocusSession session = session(0, NOW.minusSeconds(100));
+        FocusSession session = session(30, NOW.minusSeconds(70));
+        LocalDateTime lastHeartbeatAt = session.getLastHeartbeatAt();
 
-        recorder.applyDelta(session, 30, NOW, FocusOutboxCause.HEARTBEAT);
+        recorder.record(session, 30, NOW, FocusOutboxCause.HEARTBEAT);
 
         assertThat(session.getAccumulatedSeconds()).isEqualTo(30);
         assertThat(session.getLastResumeAt()).isEqualTo(NOW.minusSeconds(70));
-        assertThat(session.getLastHeartbeatAt()).isEqualTo(NOW);
+        assertThat(session.getLastHeartbeatAt()).isEqualTo(lastHeartbeatAt);
         ArgumentCaptor<FocusOutbox> captor = ArgumentCaptor.forClass(FocusOutbox.class);
         verify(focusOutboxMapper).insert(captor.capture());
         FocusOutbox event = captor.getValue();
@@ -59,11 +60,12 @@ class FocusOutboxRecorderTest {
     void zeroDeltaDoesNotWriteOutbox() {
         FocusOutboxRecorder recorder = new FocusOutboxRecorder(focusOutboxMapper);
         FocusSession session = session(100, NOW.minusSeconds(100));
+        LocalDateTime lastHeartbeatAt = session.getLastHeartbeatAt();
 
-        recorder.applyDelta(session, 0, NOW, FocusOutboxCause.PAUSE);
+        recorder.record(session, 0, NOW, FocusOutboxCause.PAUSE);
 
         assertThat(session.getAccumulatedSeconds()).isEqualTo(100);
-        assertThat(session.getLastHeartbeatAt()).isEqualTo(NOW);
+        assertThat(session.getLastHeartbeatAt()).isEqualTo(lastHeartbeatAt);
         verify(focusOutboxMapper, never()).insert(any(FocusOutbox.class));
     }
 
@@ -72,8 +74,8 @@ class FocusOutboxRecorderTest {
         when(focusOutboxMapper.insert(any(FocusOutbox.class))).thenReturn(0);
         FocusOutboxRecorder recorder = new FocusOutboxRecorder(focusOutboxMapper);
 
-        assertThatThrownBy(() -> recorder.applyDelta(
-                session(0, NOW.minusSeconds(10)), 10, NOW, FocusOutboxCause.COMPLETE))
+        assertThatThrownBy(() -> recorder.record(
+                session(10, NOW.minusSeconds(10)), 10, NOW, FocusOutboxCause.COMPLETE))
                 .isInstanceOf(IllegalStateException.class);
     }
 

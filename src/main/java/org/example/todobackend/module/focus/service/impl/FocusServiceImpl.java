@@ -168,7 +168,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
+                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -181,13 +181,7 @@ public class FocusServiceImpl implements FocusService {
 
         long delta = calculateDelta(session, now);
         Optional<FocusTaskInfo> settled = settleTask(session, userId, delta, now, taskInfo);
-        if (taskMissing(session, settled)) {
-            outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.TASK_DELETED);
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
-        outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.HEARTBEAT);
+        recordDelta(session, delta, now, FocusOutboxCause.HEARTBEAT);
         if (session.getAccumulatedSeconds() >= session.getPlannedSeconds()) {
             endSession(session, FocusSession.STATUS_COMPLETED, FocusSession.REASON_NORMAL, now);
             persistAndDeletePointer(session);
@@ -211,7 +205,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
+                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -223,13 +217,7 @@ public class FocusServiceImpl implements FocusService {
 
         long delta = calculateDelta(session, now);
         Optional<FocusTaskInfo> settled = settleTask(session, userId, delta, now, taskInfo);
-        if (taskMissing(session, settled)) {
-            outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.TASK_DELETED);
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
-        outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.PAUSE);
+        recordDelta(session, delta, now, FocusOutboxCause.PAUSE);
         if (session.getAccumulatedSeconds() >= session.getPlannedSeconds()) {
             endSession(session, FocusSession.STATUS_COMPLETED, FocusSession.REASON_NORMAL, now);
             persistAndDeletePointer(session);
@@ -255,7 +243,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
+                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -285,7 +273,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
+                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -294,16 +282,8 @@ public class FocusServiceImpl implements FocusService {
 
         long delta = isRunning(session) ? calculateDelta(session, now) : 0;
         Optional<FocusTaskInfo> settled = settleTask(session, userId, delta, now, taskInfo);
-        if (taskMissing(session, settled)) {
-            if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.TASK_DELETED);
-            }
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
         if (isRunning(session)) {
-            outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.TERMINATE);
+            recordDelta(session, delta, now, FocusOutboxCause.TERMINATE);
         }
         endSession(session, FocusSession.STATUS_TERMINATED, FocusSession.REASON_USER_TERMINATED, now);
         persistAndDeletePointer(session);
@@ -324,7 +304,7 @@ public class FocusServiceImpl implements FocusService {
         Optional<FocusTaskInfo> taskInfo = checkTask(session, userId, now);
         if (taskMissing(session, taskInfo)) {
             if (isRunning(session)) {
-                outboxRecorder.applyDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
+                recordDelta(session, calculateDelta(session, now), now, FocusOutboxCause.TASK_DELETED);
             }
             terminateTaskDeleted(session, now);
             persistAndDeletePointer(session);
@@ -341,13 +321,7 @@ public class FocusServiceImpl implements FocusService {
         }
 
         Optional<FocusTaskInfo> settled = settleTask(session, userId, delta, now, taskInfo);
-        if (taskMissing(session, settled)) {
-            outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.TASK_DELETED);
-            terminateTaskDeleted(session, now);
-            persistAndDeletePointer(session);
-            return response(session, false, now);
-        }
-        outboxRecorder.applyDelta(session, delta, now, FocusOutboxCause.COMPLETE);
+        recordDelta(session, delta, now, FocusOutboxCause.COMPLETE);
         endSession(session, FocusSession.STATUS_COMPLETED, FocusSession.REASON_NORMAL, now);
         persistAndDeletePointer(session);
         return response(session, taskCompleted(settled), now);
@@ -368,12 +342,11 @@ public class FocusServiceImpl implements FocusService {
 
         long delta = isRunning(old) ? calculateDelta(old, now) : 0;
         if (!taskMissing && old.getTaskId() != null) {
-            Optional<FocusTaskInfo> settled = settleTask(old, userId, delta, now, taskInfo);
-            taskMissing = settled.isEmpty();
+            settleTask(old, userId, delta, now, taskInfo);
         }
         if (isRunning(old)) {
-            outboxRecorder.applyDelta(old, delta, now,
-                                      taskMissing ? FocusOutboxCause.TASK_DELETED : FocusOutboxCause.START_REPLACED);
+            recordDelta(old, delta, now,
+                        taskMissing ? FocusOutboxCause.TASK_DELETED : FocusOutboxCause.START_REPLACED);
         }
 
         if (taskMissing) {
@@ -432,6 +405,7 @@ public class FocusServiceImpl implements FocusService {
         if (session.getTaskId() == null) {
             return Optional.empty();
         }
+        // delta=0 只锁定任务行，后续结算期间任务不会被删除。
         return taskService.settleFocus(userId, session.getTaskId(), 0, now);
     }
 
@@ -453,6 +427,15 @@ public class FocusServiceImpl implements FocusService {
         return taskService.findFocusTask(session.getUserId(), session.getTaskId())
             .map(FocusTaskInfo::isCompleted)
             .orElse(false);
+    }
+
+    private void recordDelta(FocusSession session, long delta, LocalDateTime now, FocusOutboxCause cause) {
+        if (delta > 0) {
+            session.setAccumulatedSeconds((int) ((long) session.getAccumulatedSeconds() + delta));
+            session.setLastResumeAt(session.getLastResumeAt().plusSeconds(delta));
+        }
+        outboxRecorder.record(session, delta, now, cause);
+        session.setLastHeartbeatAt(now);
     }
 
     private void persistAndDeletePointer(FocusSession session) {
