@@ -11,13 +11,19 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 public class JwtTokenProvider {
 
     private static final int MIN_SECRET_BYTES = 32;
+
+    private static final String ROLES_CLAIM = "roles";
 
     private final SecretKey signingKey;
 
@@ -43,13 +49,19 @@ public class JwtTokenProvider {
         this.clock = clock;
     }
 
-    public String issueToken(String userId) {
+    public String issueToken(String userId, Set<String> roles) {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("userId must not be blank");
         }
+        if (roles == null) {
+            throw new IllegalArgumentException("roles must not be null");
+        }
+        if (roles.stream().anyMatch(role -> role == null || role.isBlank())) {
+            throw new IllegalArgumentException("roles must contain non-blank codes");
+        }
         Instant now = clock.instant();
-        return Jwts.builder().subject(userId).issuedAt(Date.from(now)).expiration(Date.from(now.plus(ttl))).signWith(
-            signingKey, Jwts.SIG.HS256).compact();
+        return Jwts.builder().subject(userId).claim(ROLES_CLAIM, roles).issuedAt(Date.from(now)).expiration(
+            Date.from(now.plus(ttl))).signWith(signingKey, Jwts.SIG.HS256).compact();
     }
 
     public Optional<JwtPrincipal> parse(String token) {
@@ -66,7 +78,18 @@ public class JwtTokenProvider {
             if (expiration == null || !expiration.toInstant().isAfter(clock.instant())) {
                 return Optional.empty();
             }
-            return Optional.of(new JwtPrincipal(userId));
+            Object rolesClaim = claims.get(ROLES_CLAIM);
+            if (!(rolesClaim instanceof Collection<?> roleValues)) {
+                return Optional.empty();
+            }
+            Set<String> roles = new LinkedHashSet<>();
+            for (Object roleValue : roleValues) {
+                if (!(roleValue instanceof String roleCode) || roleCode.isBlank()) {
+                    return Optional.empty();
+                }
+                roles.add(roleCode);
+            }
+            return Optional.of(new JwtPrincipal(userId, Collections.unmodifiableSet(roles)));
         } catch (JwtException | IllegalArgumentException exception) {
             return Optional.empty();
         }

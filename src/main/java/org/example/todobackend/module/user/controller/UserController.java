@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import org.example.todobackend.module.user.dto.UpdateProfileRequest;
 import org.example.todobackend.module.user.dto.UserResponse;
 import org.example.todobackend.module.user.service.UserService;
+import org.example.todobackend.security.annotation.RequireRole;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -30,12 +32,14 @@ public class UserController {
     }
 
     @Operation(summary = "获取当前用户信息")
+    @RequireRole(RoleCode.USER)
     @GetMapping("/me")
     public UserResponse getCurrentUser(@AuthenticationPrincipal(expression = "userId") String userId) {
         return userService.getCurrentUser(userId);
     }
 
     @Operation(summary = "更新当前用户资料", description = "只允许修改 nickname 与 avatarId")
+    @RequireRole(RoleCode.USER)
     @PatchMapping("/me")
     public UserResponse updateCurrentUser(@AuthenticationPrincipal(expression = "userId") String userId,
                                           @Valid @RequestBody(required = false) UpdateProfileRequest request) {

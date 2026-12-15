@@ -6,8 +6,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.todobackend.security.jwt.JwtPrincipal;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -34,8 +36,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             Optional<JwtPrincipal> principal = tokenProvider.parse(token);
             principal.ifPresent(jwtPrincipal -> {
+                List<SimpleGrantedAuthority> authorities = jwtPrincipal.getRoles()
+                    .stream()
+                    .map(roleCode -> new SimpleGrantedAuthority(RoleCode.authorityOf(roleCode)))
+                    .toList();
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    jwtPrincipal, null, List.of());
+                    jwtPrincipal, null, authorities);
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             });

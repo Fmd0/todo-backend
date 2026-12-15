@@ -11,6 +11,7 @@ import org.example.todobackend.module.user.service.UserService;
 import org.example.todobackend.security.handler.RestAccessDeniedHandler;
 import org.example.todobackend.security.handler.RestAuthenticationEntryPoint;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.support.AopTestConfig;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,6 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
         SecurityConfig.class,
+        AopTestConfig.class,
         TimeConfig.class,
         JwtTokenProvider.class,
         RestAuthenticationEntryPoint.class,
@@ -202,6 +205,17 @@ class UserApiWebMvcTest {
     }
 
     @Test
+    void getCurrentUserWithoutRequiredRoleReturns403() throws Exception {
+        mockMvc.perform(get("/api/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.issueToken(USER_ID, Set.of())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.error.message").value("没有访问权限"));
+
+        verify(userService, never()).getCurrentUser(any());
+    }
+
+    @Test
     void patchWithoutTokenReturns401() throws Exception {
         mockMvc.perform(patch("/api/users/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -337,7 +351,7 @@ class UserApiWebMvcTest {
     }
 
     private String bearerToken() {
-        return "Bearer " + tokenProvider.issueToken(USER_ID);
+        return "Bearer " + tokenProvider.issueToken(USER_ID, Set.of("USER"));
     }
 
     private UserResponse userResponse() {

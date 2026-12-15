@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,16 +27,16 @@ class JwtTokenProviderTest {
     void issuesAndParsesTokenWithUserId() {
         JwtTokenProvider provider = provider(SECRET, NOW);
 
-        String token = provider.issueToken("user-1");
+        String token = provider.issueToken("user-1", Set.of("USER"));
 
-        assertThat(provider.parse(token)).contains(new JwtPrincipal("user-1"));
+        assertThat(provider.parse(token)).contains(new JwtPrincipal("user-1", Set.of("USER")));
     }
 
     @Test
     void tokenExpiresAfterConfiguredTtl() {
         JwtTokenProvider provider = provider(SECRET, NOW);
 
-        String token = provider.issueToken("user-1");
+        String token = provider.issueToken("user-1", Set.of("USER"));
         Claims claims = Jwts.parser()
                 .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
                 .build()
@@ -48,7 +50,7 @@ class JwtTokenProviderTest {
     @Test
     void rejectsExpiredToken() {
         JwtTokenProvider oldProvider = provider(SECRET, NOW.minus(Duration.ofDays(8)));
-        String expiredToken = oldProvider.issueToken("user-1");
+        String expiredToken = oldProvider.issueToken("user-1", Set.of("USER"));
 
         JwtTokenProvider provider = provider(SECRET, NOW);
 
@@ -58,7 +60,7 @@ class JwtTokenProviderTest {
     @Test
     void rejectsTamperedToken() {
         JwtTokenProvider provider = provider(SECRET, NOW);
-        String token = provider.issueToken("user-1");
+        String token = provider.issueToken("user-1", Set.of("USER"));
 
         assertThat(provider.parse(token + "x")).isEmpty();
     }
@@ -66,7 +68,7 @@ class JwtTokenProviderTest {
     @Test
     void rejectsTokenSignedWithAnotherSecret() {
         JwtTokenProvider otherProvider = provider(OTHER_SECRET, NOW);
-        String token = otherProvider.issueToken("user-1");
+        String token = otherProvider.issueToken("user-1", Set.of("USER"));
 
         JwtTokenProvider provider = provider(SECRET, NOW);
 
@@ -83,10 +85,31 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    void rejectsTokenWithoutRolesClaim() {
+        JwtTokenProvider provider = provider(SECRET, NOW);
+        String token = Jwts.builder()
+                .subject("user-1")
+                .issuedAt(Date.from(NOW))
+                .expiration(Date.from(NOW.plus(Duration.ofDays(7))))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
+
+        assertThat(provider.parse(token)).isEmpty();
+    }
+
+    @Test
     void refusesBlankUserId() {
         JwtTokenProvider provider = provider(SECRET, NOW);
 
-        assertThatThrownBy(() -> provider.issueToken(" "))
+        assertThatThrownBy(() -> provider.issueToken(" ", Set.of("USER")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void refusesBlankRoleCode() {
+        JwtTokenProvider provider = provider(SECRET, NOW);
+
+        assertThatThrownBy(() -> provider.issueToken("user-1", Set.of(" ")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

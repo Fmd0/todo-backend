@@ -8,6 +8,8 @@ import org.example.todobackend.module.focus.dto.ActiveFocusResponse;
 import org.example.todobackend.module.focus.dto.FocusSessionResponse;
 import org.example.todobackend.module.focus.dto.FocusStartRequest;
 import org.example.todobackend.module.focus.service.FocusService;
+import org.example.todobackend.security.annotation.RequireRole;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,6 +36,7 @@ public class FocusController {
     }
 
     @Operation(summary = "开始专注", description = "taskId 省略表示自由专注；已登录用户最多一个活跃会话")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/start")
     @ResponseStatus(HttpStatus.CREATED)
     public FocusSessionResponse start(@AuthenticationPrincipal(expression = "userId") String userId,
@@ -42,12 +45,14 @@ public class FocusController {
     }
 
     @Operation(summary = "获取当前活跃专注会话", description = "没有活跃会话时返回 session/task 均为 null")
+    @RequireRole(RoleCode.USER)
     @GetMapping("/active")
     public ActiveFocusResponse active(@AuthenticationPrincipal(expression = "userId") String userId) {
         return focusService.getActive(userId);
     }
 
     @Operation(summary = "心跳同步并结算")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/{id}/heartbeat")
     public FocusSessionResponse heartbeat(@AuthenticationPrincipal(expression = "userId") String userId,
                                           @PathVariable("id") String id) {
@@ -55,6 +60,7 @@ public class FocusController {
     }
 
     @Operation(summary = "暂停专注")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/{id}/pause")
     public FocusSessionResponse pause(@AuthenticationPrincipal(expression = "userId") String userId,
                                       @PathVariable("id") String id) {
@@ -62,6 +68,7 @@ public class FocusController {
     }
 
     @Operation(summary = "继续专注")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/{id}/resume")
     public FocusSessionResponse resume(@AuthenticationPrincipal(expression = "userId") String userId,
                                        @PathVariable("id") String id) {
@@ -69,6 +76,7 @@ public class FocusController {
     }
 
     @Operation(summary = "终止专注")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/{id}/terminate")
     public FocusSessionResponse terminate(@AuthenticationPrincipal(expression = "userId") String userId,
                                           @PathVariable("id") String id) {
@@ -76,6 +84,7 @@ public class FocusController {
     }
 
     @Operation(summary = "完成专注")
+    @RequireRole(RoleCode.USER)
     @PostMapping("/{id}/complete")
     public FocusSessionResponse complete(@AuthenticationPrincipal(expression = "userId") String userId,
                                          @PathVariable("id") String id) {

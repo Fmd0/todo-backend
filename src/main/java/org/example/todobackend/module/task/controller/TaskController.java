@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Pattern;
 import org.example.todobackend.module.task.dto.TaskResponse;
 import org.example.todobackend.module.task.dto.TaskSaveRequest;
 import org.example.todobackend.module.task.service.TaskService;
+import org.example.todobackend.security.annotation.RequireRole;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,6 +42,7 @@ public class TaskController {
     }
 
     @Operation(summary = "查询某日任务", description = "只返回当前用户该日期的任务，按 createdAt、id 升序")
+    @RequireRole(RoleCode.USER)
     @GetMapping
     public List<TaskResponse> list(@AuthenticationPrincipal(expression = "userId") String userId,
                                    @NotBlank(message = "请选择任务日期") @Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$", message = "任务日期格式不正确") @RequestParam(value = "date", required = false) String date) {
@@ -47,6 +50,7 @@ public class TaskController {
     }
 
     @Operation(summary = "新增任务")
+    @RequireRole(RoleCode.USER)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TaskResponse create(@AuthenticationPrincipal(expression = "userId") String userId,
@@ -55,6 +59,7 @@ public class TaskController {
     }
 
     @Operation(summary = "全量更新任务")
+    @RequireRole(RoleCode.USER)
     @PutMapping("/{id}")
     public TaskResponse update(@AuthenticationPrincipal(expression = "userId") String userId,
                                @PathVariable("id") String id,
@@ -63,6 +68,7 @@ public class TaskController {
     }
 
     @Operation(summary = "删除任务")
+    @RequireRole(RoleCode.USER)
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal(expression = "userId") String userId,

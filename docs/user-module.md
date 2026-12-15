@@ -11,8 +11,9 @@
 - 获取当前登录用户信息。
 - 更新当前登录用户的昵称与头像。
 - 访问令牌签发、携带与校验。
+- RBAC 基础模型：角色表、用户角色关系表，内置普通用户角色 `USER`，方法级 `@RequireRole` 鉴权。
 
-未实现：找回/修改密码、修改用户名、注销账号、邮箱/手机号、第三方登录、角色权限、多设备会话、令牌撤销、刷新令牌、服务端登出、头像上传、积分/兑换/统计/排行榜数据。访客不写入 `users` 表。
+未实现：找回/修改密码、修改用户名、注销账号、邮箱/手机号、第三方登录、角色管理接口、多设备会话、令牌撤销、刷新令牌、服务端登出、头像上传、积分/兑换/统计/排行榜数据。访客不写入 `users` 表。
 
 ## 2. 接口
 
@@ -119,7 +120,7 @@ Content-Type: application/json
 | 400 | `MALFORMED_REQUEST` | 请求体不是合法 JSON 对象，或 Content-Type 不受支持 |
 | 401 | `INVALID_CREDENTIALS` | 登录用户名不存在或密码错误 |
 | 401 | `UNAUTHORIZED` | 令牌缺失、无效、过期、被篡改或用户不存在 |
-| 403 | `FORBIDDEN` | 框架级无权限兜底；本期没有角色模型 |
+| 403 | `FORBIDDEN` | 已登录用户缺少方法级 `@RequireRole` 要求的角色 |
 | 404 | `NOT_FOUND` | 框架级路径不存在兜底 |
 | 405 | `METHOD_NOT_ALLOWED` | 框架级 HTTP 方法不支持兜底 |
 | 409 | `USERNAME_TAKEN` | 注册用户名已存在 |
@@ -157,11 +158,47 @@ Content-Type: application/json
 
 `username` 使用 `utf8mb4_bin` 是为了让 `Demo` 与 `demo` 成为两个不同账号；普通 `utf8mb4_0900_ai_ci` 会让唯一索引和查询变成大小写不敏感。
 
+### 4.1 角色与用户角色关系
+
+迁移脚本：[`V9__create_role_tables.sql`](../src/main/resources/db/migration/V9__create_role_tables.sql)
+
+`roles` 表字段：
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `CHAR(36)` ASCII | UUID v4 主键；内置普通用户角色使用固定 ID |
+| `code` | `VARCHAR(32)` ASCII | 角色编码，唯一索引 `uk_roles_code`；本期为 `USER` |
+| `name` | `VARCHAR(64)` | 角色名称，本期为「普通用户」 |
+| `created_at` | `DATETIME(3)` | UTC |
+| `updated_at` | `DATETIME(3)` | UTC |
+
+`user_roles` 表字段：
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `CHAR(36)` ASCII | UUID v4 主键 |
+| `user_id` | `CHAR(36)` ASCII | 关联 `users.id` |
+| `role_id` | `CHAR(36)` ASCII | 关联 `roles.id` |
+| `created_at` | `DATETIME(3)` | UTC |
+| `updated_at` | `DATETIME(3)` | UTC |
+
+- 唯一索引 `uk_user_roles_user_role (user_id, role_id)`，索引 `idx_user_roles_role_id`。
+- `user_id`、`role_id` 通过外键指向 `users`、`roles`，`ON DELETE RESTRICT`。
+- 迁移脚本插入 `USER` 角色，并把迁移前已存在的全部用户批量关联到该角色。
+- 新用户注册时，在创建用户记录的同一事务内写入 `user_roles`；角色写入失败会使注册整体回滚。
+
 ## 5. 安全设计
 
 - 密码使用 BCrypt（strength 12）存储，绝不存明文。
 - 由于 BCrypt 只处理前 72 字节，而接口允许 64 个字符，实现先对 UTF-8 密码做 SHA-256，再把固定长度的十六进制摘要交给 BCrypt。这样长密码不会被静默截断，数据库中仍然是不可逆 BCrypt 哈希。
 - 令牌使用 HS256 JWT，`sub` 为用户 ID，有效期 7 天。客户端只把令牌当作不透明字符串保存和回传，不解析内容。
+- 令牌额外包含 `roles` claim（角色编码数组）；登录与注册时查询用户角色并写入令牌。升级前签发且没有 `roles` claim 的旧令牌按无效令牌处理，返回 401，需要重新登录。
+- `JwtAuthenticationFilter` 校验令牌后，把 `roles` claim 转换为 `ROLE_*` authorities 写入 `SecurityContext`；角色表是令牌签发时的角色事实来源。服务端不按请求查库刷新角色，角色变更要重新登录或等令牌过期后才能生效。
+- RBAC 使用 `roles`、`user_roles` 两张新增表，与既有 `users` 构成三表方案。本期所有用户都是普通用户 `USER`；`roles` 的 `code` 与 `RoleCode` 枚举保持一致。
+- 受保护 Controller 方法使用 `@RequireRole(RoleCode.USER)`，该注解只允许标注在方法上。`RequireRoleAspect` 通过 Spring AOP 的 `@Aspect` / `@Around` 在方法执行前校验角色，角色不匹配统一返回 `403 FORBIDDEN`，文案「没有访问权限」。
+- 角色切面依赖 `aspectjweaver`（版本由 Spring Boot 管理）；WebMvc 切片测试通过测试配置启用 AOP 并导入切面。
+- 未标注 `@RequireRole` 的非公开方法仍只要求登录通过；`anyRequest().authenticated()` 负责兜底认证。新增受保护方法必须显式添加角色注解。
+- `SecurityConfig` 只保留两组 `permitAll` 路径规则（CORS 预检 `OPTIONS /**`、公开路径 `/api/auth/**` 与接口文档/错误页），其余请求全部要求认证。
 - 服务端无会话，不提供刷新令牌或撤销接口；登出由客户端删除本地令牌完成。令牌在过期前保持有效。
 - `JWT_SECRET` 从环境变量读取，启动时校验长度不少于 32 字节；代码和配置文件中没有默认生产密钥。本地开发可使用项目根目录的 `.env`（Spring `optional:file:.env[.properties]` 导入），生产环境必须使用部署平台注入的环境变量。
 - 登录失败不区分用户名不存在与密码错误；用户不存在时也会执行一次占位 BCrypt 比对，降低通过响应时间枚举账号的风险。
@@ -200,18 +237,21 @@ org.example.todobackend
 │   ├── jackson       # 严格字符串/去空白反序列化
 │   └── web           # TraceIdFilter
 ├── security
+│   ├── annotation    # RequireRole 方法级角色注解
+│   ├── aspect        # RequireRoleAspect（Spring AOP）
 │   ├── filter        # JwtAuthenticationFilter
 │   ├── handler       # 401/403 JSON 处理器
-│   └── jwt           # JwtTokenProvider、JwtProperties、JwtPrincipal
+│   ├── jwt           # JwtTokenProvider、JwtProperties、JwtPrincipal
+│   └── role          # RoleCode
 └── module.user
     ├── constant
     ├── controller
     ├── convert
     ├── dto
-    ├── entity
-    ├── mapper
+    ├── entity        # User、Role、UserRole
+    ├── mapper        # UserMapper、RoleMapper、UserRoleMapper
     ├── security      # PasswordHasher
-    └── service
+    └── service       # UserService、UserRoleService
 ```
 
 ## 8. 测试
@@ -220,9 +260,10 @@ org.example.todobackend
 | --- | --- |
 | `UserValidationTest` | 用户名/密码/昵称/头像的标准注解长度、空白、控制字符规则 |
 | `PasswordHasherTest` | 哈希不可逆、随机盐、超过 BCrypt 72 字节的长密码 |
-| `JwtTokenProviderTest` | 签发/解析、7 天有效期、过期、篡改、错误密钥、非法配置 |
-| `UserServiceImplTest` | 注册默认值、重复用户名、登录失败一致性、资料更新、`updatedAt` 规则、忽略字段 |
-| `UserApiWebMvcTest` | HTTP 状态码、JSON 结构、401、400、422、409、类型错误、注解校验、空 body |
+| `JwtTokenProviderTest` | 签发/解析、`roles` claim、缺少角色声明的旧令牌、7 天有效期、过期、篡改、错误密钥、非法配置 |
+| `UserRoleServiceImplTest` | 注册时写入 `USER` 角色、默认角色缺失、查询用户角色 |
+| `UserServiceImplTest` | 注册默认值与角色写入、重复用户名、登录失败一致性、角色为空的登录、资料更新、`updatedAt` 规则、忽略字段 |
+| `UserApiWebMvcTest` | HTTP 状态码、JSON 结构、401、403 无角色、400、422、409、类型错误、注解校验、空 body |
 | `UserApiIntegrationTest` | Testcontainers + MySQL 全链路，默认跳过，设置 `RUN_INTEGRATION_TESTS=true` 后运行 |
 
 > 测试数据遵循 `CLAUDE.md` 10.1：禁止删库、删表、清表或删除/修改既有数据；只新增带唯一前缀的测试数据，测试后按主键精确清理本次新增数据。集成测试优先使用 Testcontainers 临时库，不连接共享 MySQL。

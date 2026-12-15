@@ -16,6 +16,7 @@ import org.example.todobackend.module.user.mapper.UserMapper;
 import org.example.todobackend.module.user.security.PasswordHasher;
 import org.example.todobackend.module.user.service.impl.UserServiceImpl;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.security.role.RoleCode;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,11 +32,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
@@ -55,6 +58,8 @@ class UserServiceImplTest {
     private PasswordHasher passwordHasher;
     @Mock
     private JwtTokenProvider tokenProvider;
+    @Mock
+    private UserRoleService userRoleService;
 
     private UserServiceImpl userService;
 
@@ -67,8 +72,8 @@ class UserServiceImplTest {
     void setUp() {
         UserConverter converter = Mappers.getMapper(UserConverter.class);
         userService = new UserServiceImpl(
-                userMapper, converter, passwordHasher, tokenProvider, Clock.fixed(NOW, ZoneOffset.UTC));
-        lenient().when(tokenProvider.issueToken(anyString())).thenReturn("access-token");
+                userMapper, converter, passwordHasher, tokenProvider, userRoleService, Clock.fixed(NOW, ZoneOffset.UTC));
+        lenient().when(tokenProvider.issueToken(anyString(), anySet())).thenReturn("access-token");
     }
 
     @Test
@@ -97,6 +102,9 @@ class UserServiceImplTest {
         assertThat(response.getUser().getAvatarId()).isEqualTo("octopus");
         assertThat(response.getUser().getCreatedAt()).isEqualTo(NOW);
         assertThat(response.getUser().getUpdatedAt()).isEqualTo(NOW);
+
+        verify(userRoleService).assignDefaultRole(inserted.getId());
+        verify(tokenProvider).issueToken(inserted.getId(), Set.of(RoleCode.USER.code()));
     }
 
     @Test
@@ -111,6 +119,7 @@ class UserServiceImplTest {
                 });
 
         verify(userMapper, never()).insert(any(User.class));
+        verify(userRoleService, never()).assignDefaultRole(anyString());
     }
 
     @Test
@@ -122,6 +131,8 @@ class UserServiceImplTest {
         assertThatThrownBy(() -> userService.register(new RegisterRequest("demo", "123456")))
                 .isInstanceOfSatisfying(BusinessException.class, exception ->
                         assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.USERNAME_TAKEN));
+
+        verify(userRoleService, never()).assignDefaultRole(anyString());
     }
 
     @Test
@@ -142,6 +153,7 @@ class UserServiceImplTest {
     void loginReturnsNewTokenWithoutUpdatingUser() {
         when(userMapper.selectOne(any())).thenReturn(existingUser());
         when(passwordHasher.matches("123456", "hashed-password")).thenReturn(true);
+        when(userRoleService.findRoleCodes(USER_ID)).thenReturn(Set.of(RoleCode.USER.code()));
 
         AuthResponse response = userService.login(new LoginRequest(" demo ", "123456"));
 
@@ -150,6 +162,20 @@ class UserServiceImplTest {
         assertThat(response.getUser().getUpdatedAt()).isEqualTo(NOW);
         verify(userMapper, never()).update(any(), any());
         verify(userMapper, never()).insert(any(User.class));
+        verify(tokenProvider).issueToken(USER_ID, Set.of(RoleCode.USER.code()));
+    }
+
+    @Test
+    void loginRejectsUserWithoutRoles() {
+        when(userMapper.selectOne(any())).thenReturn(existingUser());
+        when(passwordHasher.matches("123456", "hashed-password")).thenReturn(true);
+        when(userRoleService.findRoleCodes(USER_ID)).thenReturn(Set.of());
+
+        assertThatThrownBy(() -> userService.login(new LoginRequest("demo", "123456")))
+                .isInstanceOfSatisfying(BusinessException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
+
+        verify(tokenProvider, never()).issueToken(anyString(), anySet());
     }
 
     @Test

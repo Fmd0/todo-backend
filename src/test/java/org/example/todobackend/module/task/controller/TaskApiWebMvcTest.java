@@ -10,6 +10,7 @@ import org.example.todobackend.module.task.service.TaskService;
 import org.example.todobackend.security.handler.RestAccessDeniedHandler;
 import org.example.todobackend.security.handler.RestAuthenticationEntryPoint;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.support.AopTestConfig;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
         SecurityConfig.class,
+        AopTestConfig.class,
         TimeConfig.class,
         JwtTokenProvider.class,
         RestAuthenticationEntryPoint.class,
@@ -355,7 +358,7 @@ class TaskApiWebMvcTest {
     }
 
     private String bearerToken() {
-        return "Bearer " + tokenProvider.issueToken(USER_ID);
+        return "Bearer " + tokenProvider.issueToken(USER_ID, Set.of("USER"));
     }
 
     private TaskResponse taskResponse(boolean withOptionals, boolean completed, long focusedSeconds) {

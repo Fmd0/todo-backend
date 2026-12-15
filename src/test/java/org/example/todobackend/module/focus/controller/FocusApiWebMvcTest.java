@@ -11,6 +11,7 @@ import org.example.todobackend.module.task.dto.FocusTaskSummary;
 import org.example.todobackend.security.handler.RestAccessDeniedHandler;
 import org.example.todobackend.security.handler.RestAuthenticationEntryPoint;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.support.AopTestConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -23,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
+import java.util.Set;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
         SecurityConfig.class,
+        AopTestConfig.class,
         TimeConfig.class,
         JwtTokenProvider.class,
         RestAuthenticationEntryPoint.class,
@@ -251,7 +254,7 @@ class FocusApiWebMvcTest {
     }
 
     private String bearerToken() {
-        return "Bearer " + tokenProvider.issueToken(USER_ID);
+        return "Bearer " + tokenProvider.issueToken(USER_ID, Set.of("USER"));
     }
 
     private FocusSessionResponse freeSession() {

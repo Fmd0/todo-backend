@@ -93,6 +93,11 @@ class UserApiIntegrationTest {
         assertThat(user.path("id").asText()).isNotBlank();
         assertThat(user.has("password")).isFalse();
         assertThat(user.has("passwordHash")).isFalse();
+        Integer roleCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id = ? AND r.code = 'USER'",
+                Integer.class, user.path("id").asText());
+        assertThat(roleCount).isEqualTo(1);
 
         String createdAt = user.path("createdAt").asText();
         String updatedAt = user.path("updatedAt").asText();

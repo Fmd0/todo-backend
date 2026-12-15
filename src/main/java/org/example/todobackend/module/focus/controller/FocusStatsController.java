@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.example.todobackend.module.focus.dto.FocusStreakResponse;
 import org.example.todobackend.module.focus.dto.WeeklyFocusStatsResponse;
 import org.example.todobackend.module.focus.service.FocusStatsService;
+import org.example.todobackend.security.annotation.RequireRole;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,12 +27,14 @@ public class FocusStatsController {
     }
 
     @Operation(summary = "获取当前自然周专注统计")
+    @RequireRole(RoleCode.USER)
     @GetMapping("/focus-stats/weekly")
     public WeeklyFocusStatsResponse weekly(@AuthenticationPrincipal(expression = "userId") String userId) {
         return focusStatsService.getWeekly(userId);
     }
 
     @Operation(summary = "获取有效连续专注天数")
+    @RequireRole(RoleCode.USER)
     @GetMapping("/focus-streak")
     public FocusStreakResponse streak(@AuthenticationPrincipal(expression = "userId") String userId) {
         return focusStatsService.getStreak(userId);

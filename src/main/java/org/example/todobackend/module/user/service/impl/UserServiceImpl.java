@@ -15,8 +15,10 @@ import org.example.todobackend.module.user.dto.UserResponse;
 import org.example.todobackend.module.user.entity.User;
 import org.example.todobackend.module.user.mapper.UserMapper;
 import org.example.todobackend.module.user.security.PasswordHasher;
+import org.example.todobackend.module.user.service.UserRoleService;
 import org.example.todobackend.module.user.service.UserService;
 import org.example.todobackend.security.jwt.JwtTokenProvider;
+import org.example.todobackend.security.role.RoleCode;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,6 +30,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -50,14 +53,17 @@ public class UserServiceImpl implements UserService {
 
     private final JwtTokenProvider tokenProvider;
 
+    private final UserRoleService userRoleService;
+
     private final Clock clock;
 
     public UserServiceImpl(UserMapper userMapper, UserConverter userConverter, PasswordHasher passwordHasher,
-                           JwtTokenProvider tokenProvider, Clock clock) {
+                           JwtTokenProvider tokenProvider, UserRoleService userRoleService, Clock clock) {
         this.userMapper = userMapper;
         this.userConverter = userConverter;
         this.passwordHasher = passwordHasher;
         this.tokenProvider = tokenProvider;
+        this.userRoleService = userRoleService;
         this.clock = clock;
     }
 
@@ -92,8 +98,12 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ErrorCode.USERNAME_TAKEN, ErrorCode.USERNAME_TAKEN.message());
         }
 
+        // 与用户记录处于同一事务，角色写入失败时注册整体回滚。
+        userRoleService.assignDefaultRole(user.getId());
+
         log.info("user registered, userId={}", user.getId());
-        return new AuthResponse(tokenProvider.issueToken(user.getId()), userConverter.toResponse(user));
+        return new AuthResponse(tokenProvider.issueToken(user.getId(), Set.of(RoleCode.USER.code())),
+                                userConverter.toResponse(user));
     }
 
     @Override
@@ -112,8 +122,14 @@ public class UserServiceImpl implements UserService {
             throw invalidCredentials();
         }
 
+        Set<String> roleCodes = userRoleService.findRoleCodes(user.getId());
+        if (roleCodes.isEmpty()) {
+            log.error("user has no roles, userId={}", user.getId());
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
+        }
+
         log.info("user logged in, userId={}", user.getId());
-        return new AuthResponse(tokenProvider.issueToken(user.getId()), userConverter.toResponse(user));
+        return new AuthResponse(tokenProvider.issueToken(user.getId(), roleCodes), userConverter.toResponse(user));
     }
 
     @Override

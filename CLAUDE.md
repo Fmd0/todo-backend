@@ -3,6 +3,8 @@
 > 本文件是 Claude Code 在本仓库工作时必须遵守的项目规范。所有代码生成、重构、审查行为都以此为准。**若本文件与用户当次指令冲突，以用户指令为准，但需先提示风险。**
 >
 > 2026-11-25 更新：用户模块实现中验证过的通用约定（直接响应、字符串错误码、UUID 主键、按需软删除、无状态 JWT、码点校验、严格 JSON 类型、`updatedAt` 按实际变化刷新）已固化到本规范。
+>
+> 2026-12-15 更新：引入 RBAC（`roles` / `user_roles`），访问令牌携带 `roles` claim，Controller 方法使用 `@RequireRole` 做方法级角色鉴权。
 
 ---
 
@@ -97,9 +99,12 @@ com.example.<app>
 │   ├── constant/     # 常量
 │   └── util/         # 工具类（禁止放业务逻辑）
 ├── security/
+│   ├── annotation/   # @RequireRole
+│   ├── aspect/       # RequireRoleAspect（Spring AOP）
 │   ├── jwt/          # JwtTokenProvider、JwtProperties
 │   ├── filter/       # JwtAuthenticationFilter
-│   └── handler/      # 认证/鉴权失败处理器
+│   ├── handler/      # 认证/鉴权失败处理器
+│   └── role/         # RoleCode
 ├── module/
 │   ├── user/
 │   │   ├── controller/
@@ -175,7 +180,7 @@ com.example.<app>
 | `MALFORMED_REQUEST` | 400 | 请求体不是合法 JSON 对象，或 Content-Type 不受支持 |
 | `INVALID_CREDENTIALS` | 401 | 登录凭证错误；不区分用户名不存在与密码错误 |
 | `UNAUTHORIZED` | 401 | 令牌缺失、无效、过期、被篡改或对应用户不存在 |
-| `FORBIDDEN` | 403 | 已认证但无权限（框架兜底） |
+| `FORBIDDEN` | 403 | 已登录但缺少 `@RequireRole` 要求的角色，或框架级无权限 |
 | `NOT_FOUND` | 404 | 路径不存在（框架兜底） |
 | `METHOD_NOT_ALLOWED` | 405 | HTTP 方法不支持（框架兜底） |
 | `TASK_NOT_FOUND` | 404 | 任务不存在或不属于当前用户 |
@@ -288,7 +293,8 @@ com.example.<app>
 
 - 密码必须 BCrypt（strength ≥ 10），**禁止**明文、MD5、可逆加密；如允许超过 72 字节的密码，先对 UTF-8 密码做 SHA-256 预哈希再 BCrypt，禁止截断。
 - JWT 密钥从环境变量读取，**禁止**硬编码到任何文件；启动时校验长度不少于 32 字节。
-- 所有非公开接口必须认证；有角色/权限模型时写接口必须 `@PreAuthorize`，默认拒绝。当前无角色模型时由 `SecurityFilterChain` 统一保护，禁止依赖 Controller 自行判断。
+- 所有非公开接口必须认证；RBAC 角色授权使用 `@RequireRole(RoleCode.XXX)` 标注在 Controller 方法上，由 `RequireRoleAspect` 通过 Spring AOP `@Around` 校验，禁止在 Controller 内手写角色判断。本期所有受保护方法使用 `@RequireRole(RoleCode.USER)`；未标注的非公开方法仅要求登录，新增受保护方法必须显式标注。
+- 访问令牌通过 `roles` claim 携带角色编码；`JwtAuthenticationFilter` 将角色转换为 `ROLE_*` authorities。角色以令牌签发时为准，变更后需重新登录；缺少 `roles` claim 的令牌视为无效并返回 401。
 - 令牌只通过 `Authorization: Bearer <token>` 传递，**不接受** Cookie、查询参数或请求体中的用户标识作为登录依据；令牌不得写入日志。
 - 访问令牌默认有效期 7 天；服务端无状态，不保存会话，本期不提供刷新令牌、撤销或服务端登出。客户端退出登录删除本地令牌即可；如需“立即失效”，必须新增会话/撤销机制并同步文档。
 - 登录失败不区分用户名不存在与密码错误，统一返回相同状态码、错误码和文案。
@@ -323,7 +329,7 @@ com.example.<app>
 - Controller 关键路径用 `@WebMvcTest` 覆盖参数校验、异常映射、401/403 与错误结构
 - 集成测试用 Testcontainers 起 MySQL，`@SpringBootTest` 全链路；无 Docker 环境下默认跳过，需通过 `RUN_INTEGRATION_TESTS=true` 显式开启
 - Service 行覆盖率 ≥ 70%，核心业务分支覆盖率 ≥ 80%
-- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、排行榜缓存/原子替换、专注奖励 outbox/Kafka 幂等、锁顺序、空 body、字段类型错误、分页越界、上传超限
+- **必测场景**：登录成功/失败/凭证不区分、令牌缺失/过期/伪造/篡改、角色 claim 缺失、无角色访问 `@RequireRole` 返回 403、并发唯一键冲突、并发积分兑换不透支、专注状态流转/完成容差/心跳超时自动暂停、排行榜缓存/原子替换、专注奖励 outbox/Kafka 幂等、锁顺序、空 body、字段类型错误、分页越界、上传超限
 - 测试之间相互独立，**禁止**顺序依赖
 
 ### 10.1 测试数据与数据库安全
@@ -391,7 +397,7 @@ com.example.<app>
 
 | 模块 | 职责 | 关键实体 |
 |---|---|---|
-| user | 注册、登录、当前用户信息、资料更新、JWT 访问令牌 | `users` |
+| user | 注册、登录、当前用户信息、资料更新、JWT 访问令牌、RBAC 角色 | `users` / `roles` / `user_roles` |
 | task | 登录用户任务创建、按日期查询、全量更新、物理删除；按用户隔离 | `tasks` |
 | mall | 商城概况、礼品兑换、兑换记录；积分以流水为事实来源 | `mall_items` / `point_transactions` / `redeemed_gifts` |
 | focus | 专注会话开始、当前活跃会话查询、心跳、暂停、继续、终止、完成、心跳超时自动暂停 | `focus_sessions` / `user_active_focus` |
@@ -399,6 +405,8 @@ com.example.<app>
 | focus-rewards | 个人周统计、连续天数、专注奖励 outbox、Kafka 消费、积分入账 | `focus_outbox` / `user_focus_daily` / `user_focus_streaks` |
 
 任务接口必须从访问令牌解析 `users.id` 并按用户隔离数据，**禁止**接受请求体或查询参数中的 `userId`、`owner`。任务的 `completed`、`focusedSeconds` 由后续专注模块维护，任务接口只读；访客任务不进入任务后端，任务表不写入访客记录。
+
+RBAC 采用 `users` / `roles` / `user_roles` 三表方案，本期只内置 `USER`（普通用户）角色，所有存量用户由 Flyway 回填、所有新注册用户在同一事务内关联该角色。不提供角色管理接口；角色变更后需重新登录刷新令牌。受保护 Controller 方法必须添加 `@RequireRole(RoleCode.USER)`，认证接口不添加。
 
 积分商城不新增 `users.points` 或 `user_points` 余额表，积分余额、今日/本周获得均从 `point_transactions` 汇总；`point_transactions` 只追加。兑换和专注奖励等同一用户的积分写入必须串行化，兑换记录保存礼品快照。商城不提供管理员接口、礼品写接口或积分调整接口；礼品由管理员直接写 `mall_items`。
 
@@ -423,8 +431,8 @@ com.example.<app>
 - `PageResult<T>`：分页封装，`from(IPage<T>)` 转换方法，作为成功响应顶层返回
 - `TraceIdFilter`：`OncePerRequestFilter`，traceId 写入 MDC 与 `X-Trace-Id` 响应头，不写响应体
 - `MetaObjectHandler`：仅自动填充 `createdAt`；`updatedAt` 由业务按实际变化刷新
-- `SecurityConfig`：无状态会话、放行注册/登录/文档路径、其余需认证、启用方法级安全
-- `JwtTokenProvider`：HS256 签发/校验，默认 7 天有效期，令牌不写日志
+- `SecurityConfig`：无状态会话、两条 `permitAll` 路径规则（CORS 预检与公开路径）、其余 `anyRequest().authenticated()`；启用方法级安全；`@RequireRole` 由 `RequireRoleAspect` 通过 Spring AOP 校验
+- `JwtTokenProvider`：HS256 签发/校验，`sub` 为用户 ID，`roles` claim 携带角色编码，默认 7 天有效期，令牌不写日志
 - `PasswordHasher`：BCrypt（strength ≥ 10）+ 长密码 SHA-256 预哈希
 - `StrictStringDeserializer`：拒绝数字/布尔被静默转成字符串
 
