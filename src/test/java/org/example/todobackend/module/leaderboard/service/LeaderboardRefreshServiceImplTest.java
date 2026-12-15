@@ -71,7 +71,7 @@ class LeaderboardRefreshServiceImplTest {
         verify(redisTemplate, org.mockito.Mockito.times(2))
                 .expire(anyString(), eq(Duration.ofDays(2)));
         verify(redisTemplate).execute(any(RedisScript.class), anyList());
-        verify(redisTemplate).delete(anyList());
+        verify(redisTemplate).unlink(anyList());
     }
 
     @Test

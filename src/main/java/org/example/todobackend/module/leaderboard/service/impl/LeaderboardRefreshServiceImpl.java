@@ -30,7 +30,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
         Long.class);
 
     private static final DefaultRedisScript<Long> CLEAR_SCRIPT = new DefaultRedisScript<>(
-        "redis.call('del', KEYS[1], KEYS[2]) return 1", Long.class);
+        "redis.call('unlink', KEYS[1], KEYS[2]) return 1", Long.class);
 
     private final LeaderboardMapper leaderboardMapper;
 
@@ -115,7 +115,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
                 throw new IllegalStateException("leaderboard atomic replace failed");
             }
         } finally {
-            redisTemplate.delete(List.of(tempZset, tempMeta));
+            redisTemplate.unlink(List.of(tempZset, tempMeta));
         }
     }
 
