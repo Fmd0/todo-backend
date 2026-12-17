@@ -252,19 +252,6 @@ class MallServiceTest {
     }
 
     @Test
-    void redeemReturnsInternalErrorWhenSnapshotInsertFails() {
-        when(mallItemMapper.selectByIdForUpdate(ITEM_ID)).thenReturn(mallItem(ITEM_ID, 2000, null));
-        when(pointTransactionMapper.sumPoints(USER_ID)).thenReturn(5000L);
-        when(redeemedGiftMapper.insert(any(RedeemedGift.class))).thenReturn(0);
-
-        assertThatThrownBy(() -> mallService.redeem(USER_ID, ITEM_ID))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
-
-        verify(pointTransactionMapper, never()).insert(any(PointTransaction.class));
-    }
-
-    @Test
     void redemptionsAreReturnedInMapperOrder() {
         when(redeemedGiftMapper.selectList(any())).thenReturn(List.of(
                 redeemedGift("gift-1", "makeup-card", "补签卡", 2000, NOW),

@@ -67,9 +67,9 @@ public class FocusStatsServiceImpl implements FocusStatsService {
             total += seconds;
             days.add(new DailyFocusDay(date, seconds, seconds / 60L));
         }
-        Long previous = focusStatsMapper.sumSeconds(userId, window.getPreviousStartUtc(), window.getPreviousEndUtc());
+        long previous = focusStatsMapper.sumSeconds(userId, window.getPreviousStartUtc(), window.getPreviousEndUtc());
         return new WeeklyFocusStatsResponse(window.getWeekStart(), window.getWeekEnd(), total, total / 60L,
-                                            previous == null ? 0L : previous, List.copyOf(days));
+                                            previous, List.copyOf(days));
     }
 
     @Override

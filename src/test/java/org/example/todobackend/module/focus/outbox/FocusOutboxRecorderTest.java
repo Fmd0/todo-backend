@@ -12,7 +12,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,16 +66,6 @@ class FocusOutboxRecorderTest {
         assertThat(session.getAccumulatedSeconds()).isEqualTo(100);
         assertThat(session.getLastHeartbeatAt()).isEqualTo(lastHeartbeatAt);
         verify(focusOutboxMapper, never()).insert(any(FocusOutbox.class));
-    }
-
-    @Test
-    void outboxInsertFailurePropagates() {
-        when(focusOutboxMapper.insert(any(FocusOutbox.class))).thenReturn(0);
-        FocusOutboxRecorder recorder = new FocusOutboxRecorder(focusOutboxMapper);
-
-        assertThatThrownBy(() -> recorder.record(
-                session(10, NOW.minusSeconds(10)), 10, NOW, FocusOutboxCause.COMPLETE))
-                .isInstanceOf(IllegalStateException.class);
     }
 
     private FocusSession session(int accumulated, LocalDateTime lastResume) {

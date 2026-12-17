@@ -94,10 +94,7 @@ public class TaskServiceImpl implements TaskService {
         task.setCreatedAt(now);
         task.setUpdatedAt(now);
 
-        int insertedRows = taskMapper.insert(task);
-        if (insertedRows != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
-        }
+        taskMapper.insert(task);
 
         log.info("task created, userId={}, taskId={}", userId, task.getId());
         return taskConverter.toResponse(task);

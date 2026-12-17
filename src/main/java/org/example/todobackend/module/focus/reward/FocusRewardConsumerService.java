@@ -85,9 +85,7 @@ public class FocusRewardConsumerService {
             daily.setQualified(qualified);
             daily.setQualifiedAt(qualified ? settledUtc : null);
             daily.setUpdatedAt(now);
-            if (dailyMapper.insert(daily) != 1) {
-                throw new IllegalStateException("user focus daily insert failed");
-            }
+            dailyMapper.insert(daily);
             return qualified;
         }
 
@@ -99,9 +97,7 @@ public class FocusRewardConsumerService {
             daily.setQualifiedAt(settledUtc);
         }
         daily.setUpdatedAt(now);
-        if (dailyMapper.update(daily) != 1) {
-            throw new IllegalStateException("user focus daily update failed");
-        }
+        dailyMapper.update(daily);
         return newlyQualified;
     }
 
@@ -113,9 +109,7 @@ public class FocusRewardConsumerService {
             created.setCurrentStreakDays(1);
             created.setLastQualifiedDate(focusDate);
             created.setUpdatedAt(now);
-            if (streakMapper.insert(created) != 1) {
-                throw new IllegalStateException("user focus streak insert failed");
-            }
+            streakMapper.insert(created);
             return;
         }
 
@@ -132,8 +126,6 @@ public class FocusRewardConsumerService {
         streak.setCurrentStreakDays(next);
         streak.setLastQualifiedDate(focusDate);
         streak.setUpdatedAt(now);
-        if (streakMapper.update(streak) != 1) {
-            throw new IllegalStateException("user focus streak update failed");
-        }
+        streakMapper.update(streak);
     }
 }

@@ -78,7 +78,7 @@ class FocusStatsServiceImplTest {
     @Test
     void weeklyStatsNoRowsReturnsSevenZeros() {
         when(focusStatsMapper.sumDaily(eq(USER_ID), any(), any())).thenReturn(List.of());
-        when(focusStatsMapper.sumSeconds(eq(USER_ID), any(), any())).thenReturn(null);
+        when(focusStatsMapper.sumSeconds(eq(USER_ID), any(), any())).thenReturn(0L);
 
         WeeklyFocusStatsResponse response = service.getWeekly(USER_ID);
 

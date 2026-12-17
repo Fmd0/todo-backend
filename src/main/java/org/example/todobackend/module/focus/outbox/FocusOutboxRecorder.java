@@ -38,8 +38,6 @@ public class FocusOutboxRecorder {
         event.setAttempts(0);
         event.setCreatedAt(now);
         event.setSentAt(null);
-        if (focusOutboxMapper.insert(event) != 1) {
-            throw new IllegalStateException("focus outbox insert failed");
-        }
+        focusOutboxMapper.insert(event);
     }
 }

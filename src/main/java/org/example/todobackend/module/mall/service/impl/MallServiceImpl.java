@@ -140,10 +140,7 @@ public class MallServiceImpl implements MallService {
         redeemedGift.setPointsSpent(item.getPoints());
         redeemedGift.setRedeemedAt(redeemedAt);
 
-        int redeemedRows = redeemedGiftMapper.insert(redeemedGift);
-        if (redeemedRows != 1) {
-            throw internalError();
-        }
+        redeemedGiftMapper.insert(redeemedGift);
 
         PointTransaction transaction = new PointTransaction();
         transaction.setId(UUID.randomUUID().toString());
@@ -154,10 +151,7 @@ public class MallServiceImpl implements MallService {
         transaction.setNote(null);
         transaction.setCreatedAt(redeemedAt);
 
-        int transactionRows = pointTransactionMapper.insert(transaction);
-        if (transactionRows != 1) {
-            throw internalError();
-        }
+        pointTransactionMapper.insert(transaction);
 
         MallProfileResponse profile = buildProfile(userId);
         log.info("gift redeemed, userId={}, itemId={}, redemptionId={}", userId, item.getId(), redeemedGift.getId());
@@ -183,8 +177,7 @@ public class MallServiceImpl implements MallService {
     }
 
     private long currentPoints(String userId) {
-        Long sum = pointTransactionMapper.sumPoints(userId);
-        long points = sum == null ? 0L : sum;
+        long points = pointTransactionMapper.sumPoints(userId);
         if (points < 0) {
             // 负余额说明流水数据异常，不能继续展示或参与兑换。
             throw internalError();
@@ -193,8 +186,7 @@ public class MallServiceImpl implements MallService {
     }
 
     private long focusRewardSum(String userId, TimeRange range) {
-        Long sum = pointTransactionMapper.sumFocusReward(userId, range.getStart(), range.getEnd());
-        return sum == null ? 0L : sum;
+        return pointTransactionMapper.sumFocusReward(userId, range.getStart(), range.getEnd());
     }
 
     private TimeRange todayRange() {

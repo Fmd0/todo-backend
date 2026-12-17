@@ -68,6 +68,7 @@ public class FocusOutboxPublisher {
                                                               event.getSettledAt().toInstant(ZoneOffset.UTC));
             String json = objectMapper.writeValueAsString(payload);
             kafkaTemplate.send(topic, event.getUserId(), json).get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            // 条件更新 status='pending'：0 行表示事件已被标记为已发送，属于幂等场景，仅记录告警。
             if (focusOutboxMapper.markSent(event.getEventId(), now()) != 1) {
                 log.warn("focus outbox mark sent affected no rows, eventId={}", event.getEventId());
             }

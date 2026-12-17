@@ -89,10 +89,7 @@ public class UserServiceImpl implements UserService {
         user.setUpdatedAt(now);
 
         try {
-            int insertedRows = userMapper.insert(user);
-            if (insertedRows != 1) {
-                throw new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
-            }
+            userMapper.insert(user);
         } catch (DuplicateKeyException exception) {
             // 并发注册同名用户时由唯一索引兜底。
             throw new BusinessException(ErrorCode.USERNAME_TAKEN, ErrorCode.USERNAME_TAKEN.message());

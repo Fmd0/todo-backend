@@ -80,18 +80,6 @@ class UserRoleServiceImplTest {
     }
 
     @Test
-    void assignDefaultRoleRejectsUnsuccessfulInsert() {
-        Role role = new Role();
-        role.setId(ROLE_ID);
-        when(roleMapper.selectByCode("USER")).thenReturn(role);
-        when(userRoleMapper.insert(any(UserRole.class))).thenReturn(0);
-
-        assertThatThrownBy(() -> userRoleService.assignDefaultRole(USER_ID))
-                .isInstanceOfSatisfying(BusinessException.class, exception ->
-                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
-    }
-
-    @Test
     void findRoleCodesReturnsRoleCodes() {
         when(userRoleMapper.selectRoleCodesByUserId(USER_ID)).thenReturn(List.of("USER"));
 

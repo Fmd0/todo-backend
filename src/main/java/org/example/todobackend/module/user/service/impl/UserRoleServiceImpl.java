@@ -54,10 +54,7 @@ public class UserRoleServiceImpl implements UserRoleService {
         userRole.setRoleId(role.getId());
         userRole.setCreatedAt(now);
         userRole.setUpdatedAt(now);
-        int insertedRows = userRoleMapper.insert(userRole);
-        if (insertedRows != 1) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
-        }
+        userRoleMapper.insert(userRole);
     }
 
     @Override
