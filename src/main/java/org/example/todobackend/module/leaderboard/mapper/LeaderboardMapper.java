@@ -11,6 +11,7 @@ public interface LeaderboardMapper {
     @Select("""
         SELECT fs.user_id,
                SUM(fs.accumulated_seconds) AS focus_seconds,
+               MAX(COALESCE(fs.ended_at, fs.last_heartbeat_at)) AS tie_at,
                u.nickname,
                u.avatar_id
         FROM focus_sessions fs

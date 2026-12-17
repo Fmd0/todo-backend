@@ -44,6 +44,8 @@ class LeaderboardServiceImplTest {
     private static final String DAILY_META = "leaderboard:daily:meta:2026-11-27";
     private static final Instant NOW = Instant.parse("2026-11-27T13:30:00Z");
 
+    private static final long DAILY_WINDOW_SECONDS = 86_400L;
+
     @Mock
     private StringRedisTemplate redisTemplate;
     @Mock
@@ -65,12 +67,12 @@ class LeaderboardServiceImplTest {
         when(redisTemplate.opsForHash()).thenReturn(hash);
         when(zSet.zCard(DAILY_KEY)).thenReturn(12L);
         LinkedHashSet<ZSetOperations.TypedTuple<String>> top = new LinkedHashSet<>(List.of(
-                tuple("u1", 300), tuple("u2", 200), tuple("u3", 100)));
+                tuple("u1", score(300)), tuple("u2", score(200)), tuple("u3", score(100))));
         when(zSet.reverseRangeWithScores(DAILY_KEY, 0L, 9L)).thenReturn(top);
         when(zSet.reverseRank(DAILY_KEY, USER_ID)).thenReturn(11L);
         when(zSet.reverseRange(DAILY_KEY, 10L, 10L)).thenReturn(Set.of("u5"));
-        when(zSet.score(DAILY_KEY, USER_ID)).thenReturn(60.0);
-        when(zSet.score(DAILY_KEY, "u5")).thenReturn(80.0);
+        when(zSet.score(DAILY_KEY, USER_ID)).thenReturn(score(60));
+        when(zSet.score(DAILY_KEY, "u5")).thenReturn(score(80));
         Map<String, String> metadata = Map.of(
                 "u1", json("甲", "fox"),
                 "u2", json("乙", "cat"),
@@ -108,12 +110,12 @@ class LeaderboardServiceImplTest {
         when(redisTemplate.opsForHash()).thenReturn(hash);
         when(zSet.zCard(DAILY_KEY)).thenReturn(3L);
         LinkedHashSet<ZSetOperations.TypedTuple<String>> top = new LinkedHashSet<>(List.of(
-                tuple("u1", 300), tuple(USER_ID, 200), tuple("u3", 100)));
+                tuple("u1", score(300)), tuple(USER_ID, score(200)), tuple("u3", score(100))));
         when(zSet.reverseRangeWithScores(DAILY_KEY, 0L, 9L)).thenReturn(top);
         when(zSet.reverseRank(DAILY_KEY, USER_ID)).thenReturn(1L);
         when(zSet.reverseRange(DAILY_KEY, 0L, 0L)).thenReturn(Set.of("u1"));
-        when(zSet.score(DAILY_KEY, USER_ID)).thenReturn(200.0);
-        when(zSet.score(DAILY_KEY, "u1")).thenReturn(300.0);
+        when(zSet.score(DAILY_KEY, USER_ID)).thenReturn(score(200));
+        when(zSet.score(DAILY_KEY, "u1")).thenReturn(score(300));
         Map<String, String> metadata = Map.of(
                 "u1", json("甲", "fox"),
                 "u3", json("丙", "dog"),
@@ -155,7 +157,7 @@ class LeaderboardServiceImplTest {
         when(redisTemplate.opsForHash()).thenReturn(hash);
         when(zSet.zCard(DAILY_KEY)).thenReturn(2L);
         LinkedHashSet<ZSetOperations.TypedTuple<String>> top = new LinkedHashSet<>(List.of(
-                tuple("u1", 300), tuple("u2", 200)));
+                tuple("u1", score(300)), tuple("u2", score(200))));
         when(zSet.reverseRangeWithScores(DAILY_KEY, 0L, 9L)).thenReturn(top);
         when(zSet.reverseRank(DAILY_KEY, USER_ID)).thenReturn(null);
         when(hash.multiGet(eq(DAILY_META), anyList())).thenReturn(Arrays.asList(json("甲", "fox"), null));
@@ -202,6 +204,11 @@ class LeaderboardServiceImplTest {
 
     private ZSetOperations.TypedTuple<String> tuple(String userId, double score) {
         return new DefaultTypedTuple<>(userId, score);
+    }
+
+    private double score(long focusSeconds) {
+        // 读取测试只关心专注秒数还原；次排序部分取窗口结束时间，编码为 0。
+        return (double) LeaderboardScore.encode(focusSeconds, DAILY_WINDOW_SECONDS, DAILY_WINDOW_SECONDS);
     }
 
     private String json(String nickname, String avatarId) {

@@ -36,6 +36,8 @@ class LeaderboardRefreshServiceImplTest {
 
     private static final Instant NOW = Instant.parse("2026-11-27T13:30:00Z");
 
+    private static final LocalDateTime DAILY_START_UTC = LocalDateTime.parse("2026-11-26T16:00:00");
+
     @Mock
     private LeaderboardMapper leaderboardMapper;
     @Mock
@@ -56,7 +58,9 @@ class LeaderboardRefreshServiceImplTest {
     @Test
     void refreshDailyWritesAllParticipantsAndAtomicallyReplaces() {
         when(leaderboardMapper.aggregate(any(LocalDateTime.class), any(LocalDateTime.class)))
-                .thenReturn(List.of(aggregate("u1", 300, "甲", "fox"), aggregate("u2", 100, "乙", "cat")));
+                .thenReturn(List.of(
+                        aggregate("u1", 300, "甲", "fox", DAILY_START_UTC.plusSeconds(100)),
+                        aggregate("u2", 100, "乙", "cat", DAILY_START_UTC.plusSeconds(200))));
         when(redisTemplate.opsForZSet()).thenReturn(zSet);
         when(redisTemplate.opsForHash()).thenReturn(hash);
         when(redisTemplate.expire(anyString(), eq(Duration.ofDays(2)))).thenReturn(true);
@@ -64,14 +68,30 @@ class LeaderboardRefreshServiceImplTest {
 
         refreshService.refreshDaily();
 
-        verify(zSet).add(anyString(), eq("u1"), eq(300.0));
-        verify(zSet).add(anyString(), eq("u2"), eq(100.0));
+        verify(zSet).add(anyString(), eq("u1"), eq(300_086_300.0));
+        verify(zSet).add(anyString(), eq("u2"), eq(100_086_200.0));
         verify(hash).put(anyString(), eq("u1"), anyString());
         verify(hash).put(anyString(), eq("u2"), anyString());
         verify(redisTemplate, org.mockito.Mockito.times(2))
                 .expire(anyString(), eq(Duration.ofDays(2)));
         verify(redisTemplate).execute(any(RedisScript.class), anyList());
         verify(redisTemplate).unlink(anyList());
+    }
+
+    @Test
+    void sameFocusSecondsEarlierAchieverGetsHigherScore() {
+        when(leaderboardMapper.aggregate(any(), any())).thenReturn(List.of(
+                aggregate("early", 300, "甲", "fox", DAILY_START_UTC.plusSeconds(100)),
+                aggregate("late", 300, "乙", "cat", DAILY_START_UTC.plusSeconds(200))));
+        when(redisTemplate.opsForZSet()).thenReturn(zSet);
+        when(redisTemplate.opsForHash()).thenReturn(hash);
+        when(redisTemplate.expire(anyString(), any(Duration.class))).thenReturn(true);
+        when(redisTemplate.execute(any(RedisScript.class), anyList())).thenReturn(1L);
+
+        refreshService.refreshDaily();
+
+        verify(zSet).add(anyString(), eq("early"), eq(300_086_300.0));
+        verify(zSet).add(anyString(), eq("late"), eq(300_086_200.0));
     }
 
     @Test
@@ -97,8 +117,8 @@ class LeaderboardRefreshServiceImplTest {
     @Test
     void metadataMissingUserIsSkippedButOthersAreCached() {
         when(leaderboardMapper.aggregate(any(), any())).thenReturn(List.of(
-                aggregate("u1", 300, "甲", "fox"),
-                aggregate("u2", 100, null, "cat")));
+                aggregate("u1", 300, "甲", "fox", DAILY_START_UTC.plusSeconds(300)),
+                aggregate("u2", 100, null, "cat", DAILY_START_UTC)));
         when(redisTemplate.opsForZSet()).thenReturn(zSet);
         when(redisTemplate.opsForHash()).thenReturn(hash);
         when(redisTemplate.expire(anyString(), any(Duration.class))).thenReturn(true);
@@ -106,14 +126,16 @@ class LeaderboardRefreshServiceImplTest {
 
         refreshService.refreshDaily();
 
-        verify(zSet).add(anyString(), eq("u1"), eq(300.0));
+        verify(zSet).add(anyString(), eq("u1"), eq(300_086_100.0));
         verify(zSet, never()).add(anyString(), eq("u2"), anyDouble());
     }
 
-    private LeaderboardAggregate aggregate(String userId, long seconds, String nickname, String avatarId) {
+    private LeaderboardAggregate aggregate(String userId, long seconds, String nickname, String avatarId,
+                                           LocalDateTime tieAt) {
         LeaderboardAggregate aggregate = new LeaderboardAggregate();
         aggregate.setUserId(userId);
         aggregate.setFocusSeconds(seconds);
+        aggregate.setTieAt(tieAt);
         aggregate.setNickname(nickname);
         aggregate.setAvatarId(avatarId);
         return aggregate;

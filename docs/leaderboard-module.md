@@ -29,7 +29,7 @@ Authorization: Bearer <accessToken>
 - `focus_seconds = SUM(accumulated_seconds)`，按 `user_id` 聚合；`HAVING SUM(...) >= 60`。
 - `running` 使用最后一次心跳已写入值，不额外补算。
 - 任务专注和自由专注都计入；活跃专注期间禁止删除任务，任务终态后可删除且不影响历史会话。
-- 排名按秒数降序；同分按 `user_id` 字典序倒序（Redis ZSet 同分顺序一致）。
+- 排名按秒数降序；同分按达成时间升序（取周期内最后一段有效会话的 `COALESCE(ended_at, last_heartbeat_at)` 最大值，先达成者优先）；秒级时间仍相同则按 `user_id` 字典序倒序（Redis ZSet 同分 member 顺序）。
 - 前 10 名进入 `entries`；当前用户完整排名单独返回；参与人数为周期内 `>=60` 秒的去重用户数。
 - 当前用户第 1 名不返回 `currentUserPreviousEntry`；无成绩/不足 60 秒不返回两个当前用户字段。
 - 周期标签：日榜 `M月d日 EEEE`；周榜 `M月d日 - M月d日`。
@@ -43,7 +43,7 @@ CREATE INDEX idx_focus_sessions_started_user
     ON focus_sessions (started_at, user_id);
 ```
 
-聚合 SQL 不筛选 `status`，关联 `users` 读取 `nickname`、`avatar_id`，按用户分组并 `HAVING SUM(accumulated_seconds) >= 60`。不新增排行榜表，不修改专注/任务/用户字段。
+聚合 SQL 不筛选 `status`，关联 `users` 读取 `nickname`、`avatar_id`，按用户分组并 `HAVING SUM(accumulated_seconds) >= 60`；同时聚合 `tie_at = MAX(COALESCE(ended_at, last_heartbeat_at))` 供同分排序使用。不新增排行榜表，不修改专注/任务/用户字段。
 
 ## 4. Redis 缓存
 
@@ -52,10 +52,10 @@ CREATE INDEX idx_focus_sessions_started_user
 | 日榜 | `leaderboard:daily:zset:YYYY-MM-DD` | `leaderboard:daily:meta:YYYY-MM-DD` |
 | 周榜 | `leaderboard:weekly:zset:weekStartDate` | `leaderboard:weekly:meta:weekStartDate` |
 
-- ZSet 成员 `userId`、分值 `focusSeconds`，存储该周期全部有成绩用户。
+- ZSet 成员 `userId`，分值为复合分值 `focusSeconds * 1000000 + (windowSeconds - tieOffsetSeconds)`：`focusSeconds` 为主排序，`tieOffsetSeconds` 为达成时间相对周期起点的偏移秒数（裁剪到窗口内），先达成者分值更高；存储该周期全部有成绩用户。
 - Hash 字段 `userId`，值为 `{"nickname":"...","avatarId":"..."}`，存储全部有成绩用户。
 - TTL：日榜 2 天，周榜 14 天；刷新时写入临时 key 并设置同一 TTL。
-- 读接口使用 `ZREVRANGE`、`ZCARD`、`ZREVRANK`、`ZREVRANGE` 取上一名、`HMGET` 批量取资料；不写 Redis。
+- 读接口使用 `ZREVRANGE`、`ZCARD`、`ZREVRANK`、`ZREVRANGE` 取上一名、`HMGET` 批量取资料；分值为复合分值时通过整数除法还原 `focusSeconds`；不写 Redis。
 - 任一 key 缺失返回 `200` 空榜；`entries = []`、`participantCount = 0`。
 - Redis 连接失败/超时/命令失败返回 `503 LEADERBOARD_UNAVAILABLE`，不回退数据库。
 - 个别用户元数据缺失：跳过该条目并记录日志；不访问数据库补齐。
@@ -130,8 +130,9 @@ ShedLock 使用 Redis，键格式为 `shedlock:<environment>:<lockName>`。多�
 | 测试 | 覆盖内容 |
 | --- | --- |
 | `LeaderboardWindowTest` | 上海日/周边界、UTC 转换、标签、非法周期 |
+| `LeaderboardScoreTest` | 复合分值编码、同分达成时间先后、窗口裁剪与编码范围校验 |
 | `LeaderboardServiceImplTest` | 前 10、当前用户、上一名、空缓存、元数据缺失、503、无 Redis 写 |
-| `LeaderboardRefreshServiceImplTest` | 全量写入、TTL、Lua 替换、空榜清理、数据库失败、元数据缺失 |
+| `LeaderboardRefreshServiceImplTest` | 全量写入、同分达成时间编码、TTL、Lua 替换、空榜清理、数据库失败、元数据缺失 |
 | `LeaderboardRefreshSchedulerTest` | 日/周独立执行、单榜失败隔离 |
 | `ScheduledTaskAnnotationsTest` | 所有 `@Scheduled` 方法均绑定专属 scheduler 且配置唯一 ShedLock 锁 |
 | `SchedulingConfigTest` | ShedLock 代理生效、专属 scheduler Bean 可被 `@Scheduled` 解析、锁获取成功才执行 / 锁占用时跳过 |

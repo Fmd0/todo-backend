@@ -9,6 +9,7 @@ import org.example.todobackend.module.leaderboard.dto.LeaderboardEntry;
 import org.example.todobackend.module.leaderboard.dto.LeaderboardMetadata;
 import org.example.todobackend.module.leaderboard.dto.LeaderboardResponse;
 import org.example.todobackend.module.leaderboard.service.LeaderboardPeriod;
+import org.example.todobackend.module.leaderboard.service.LeaderboardScore;
 import org.example.todobackend.module.leaderboard.service.LeaderboardService;
 import org.example.todobackend.module.leaderboard.service.LeaderboardWindow;
 import org.springframework.dao.DataAccessException;
@@ -152,7 +153,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
         if (metadata == null) {
             return null;
         }
-        long seconds = score == null ? 0L : score.longValue();
+        long seconds = score == null ? 0L : LeaderboardScore.focusSeconds(score);
         return new LeaderboardEntry(userId, rank, metadata.getNickname(), metadata.getAvatarId(), seconds,
                                     seconds / SECONDS_PER_MINUTE, currentUser);
     }

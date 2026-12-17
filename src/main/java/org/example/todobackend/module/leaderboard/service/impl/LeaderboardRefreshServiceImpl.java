@@ -10,6 +10,7 @@ import org.example.todobackend.module.leaderboard.mapper.LeaderboardAggregate;
 import org.example.todobackend.module.leaderboard.mapper.LeaderboardMapper;
 import org.example.todobackend.module.leaderboard.service.LeaderboardPeriod;
 import org.example.todobackend.module.leaderboard.service.LeaderboardRefreshService;
+import org.example.todobackend.module.leaderboard.service.LeaderboardScore;
 import org.example.todobackend.module.leaderboard.service.LeaderboardWindow;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -78,6 +80,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
 
     private List<CachedUser> loadUsers(LeaderboardWindow window) {
         List<LeaderboardAggregate> rows = leaderboardMapper.aggregate(window.getStartUtc(), window.getEndUtc());
+        long windowSeconds = Duration.between(window.getStartUtc(), window.getEndUtc()).getSeconds();
         List<CachedUser> users = new ArrayList<>();
         for (LeaderboardAggregate row : rows) {
             if (!StringUtils.hasText(row.getNickname()) || !StringUtils.hasText(row.getAvatarId())) {
@@ -87,7 +90,11 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
             try {
                 String metadata = objectMapper.writeValueAsString(
                     new LeaderboardMetadata(row.getNickname(), row.getAvatarId()));
-                users.add(new CachedUser(row.getUserId(), row.getFocusSeconds(), metadata));
+                long tieOffsetSeconds = row.getTieAt() == null
+                    ? windowSeconds
+                    : Duration.between(window.getStartUtc(), row.getTieAt()).getSeconds();
+                long score = LeaderboardScore.encode(row.getFocusSeconds(), windowSeconds, tieOffsetSeconds);
+                users.add(new CachedUser(row.getUserId(), score, metadata));
             } catch (JsonProcessingException exception) {
                 log.warn("leaderboard metadata serialize failed, userId={}", row.getUserId());
             }
@@ -101,7 +108,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
         String tempMeta = window.metaKey() + ":tmp:" + token;
         try {
             for (CachedUser user : users) {
-                redisTemplate.opsForZSet().add(tempZset, user.getUserId(), user.getFocusSeconds());
+                redisTemplate.opsForZSet().add(tempZset, user.getUserId(), user.getScore());
                 redisTemplate.opsForHash().put(tempMeta, user.getUserId(), user.getMetadata());
             }
             Boolean zsetTtlSet = redisTemplate.expire(tempZset, window.getTtl());
@@ -129,7 +136,7 @@ public class LeaderboardRefreshServiceImpl implements LeaderboardRefreshService 
 
         private final String userId;
 
-        private final long focusSeconds;
+        private final long score;
 
         private final String metadata;
     }
